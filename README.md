@@ -4,8 +4,6 @@ Music on your Windows desktop: a transparent visualizer that lies on top of ever
 
 ![The five styles in motion: Bars, Wave, Mirror, Dots and Ring](docs/styles.webp)
 
-<img align="right" width="280" src="docs/menu.png" alt="The menu, with the programs that make sound, the styles, the colours and the switches">
-
 - **Listens to one program**, for example your music player. The menu shows everything that makes sound right now.
 - **Takes its colours from the album cover** of the song that is playing, or uses fixed colours, or your own.
 - **Five styles:** Bars, Wave, Mirror, Dots and Ring.
@@ -23,6 +21,8 @@ You need Windows 11, 64-bit. Windows 10 from version 2004 on should work too, bu
 
 The files are not signed, because a certificate costs money. That is why Windows says "Windows protected your PC" at the first start. If you trust the file, click **More info** and then **Run anyway**.
 
+Some Windows 11 PCs have **Smart App Control** switched on. It blocks unsigned programs completely and allows no exception for a single one, so Music Visualizer does not run there.
+
 You do not have to take my word for it. Every file is built by GitHub from the code in this repository, not on my computer. From version 1.0.1 on you can check that with the [command line program of GitHub](https://cli.github.com):
 
 ```powershell
@@ -35,6 +35,10 @@ gh attestation verify "$HOME\Downloads\RapTix1337.MusicVisualizer-win-Setup.exe"
 2. Under **Reacts to**, choose your music player.
 3. Choose a style and colours. **New** mixes your own.
 4. **Move and resize** lets you drag it to its place. **Done** locks it again.
+
+<p align="center">
+  <img width="280" src="docs/menu.png" alt="The menu, with the programs that make sound, the styles, the colours and the switches">
+</p>
 
 The colours of the album cover only work with programs that tell Windows what they are playing, as most music players and browsers do.
 
