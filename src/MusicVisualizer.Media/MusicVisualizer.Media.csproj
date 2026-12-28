@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The few parts of the media controls of Windows that the app needs, generated while building. Without this project
+       the app would have to ship Microsoft.Windows.SDK.NET.dll, and nothing says clearly that others may pass that file on. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <MetadataVersion>10.0.19041.2</MetadataVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- all of the code is generated -->
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <WarningLevel>0</WarningLevel>
+    <CsWinRTEmbedded>true</CsWinRTEmbedded>
+    <CsWinRTWindowsMetadata>$(NuGetPackageRoot)microsoft.windows.sdk.contracts\$(MetadataVersion)\ref\netstandard2.0</CsWinRTWindowsMetadata>
+    <CsWinRTExcludes>
+      Windows;
+      Microsoft;
+      Windows.Foundation.Diagnostics;
+      Windows.Foundation.PropertyType;
+      Windows.Storage.Streams.RandomAccessStreamReference;
+      Windows.Storage.Streams.IRandomAccessStreamReferenceStatics;
+    </CsWinRTExcludes>
+    <CsWinRTIncludes>
+      Windows.Foundation;
+      Windows.Graphics.DirectX;
+      Windows.Graphics.Imaging;
+      Windows.Media.Control;
+      Windows.Media.MediaPlaybackAutoRepeatMode;
+      Windows.Media.MediaPlaybackType;
+      Windows.Storage.Streams.Buffer;
+      Windows.Storage.Streams.ByteOrder;
+      Windows.Storage.Streams.DataReader;
+      Windows.Storage.Streams.DataWriter;
+      Windows.Storage.Streams.IBuffer;
+      Windows.Storage.Streams.IContentTypeProvider;
+      Windows.Storage.Streams.IDataReader;
+      Windows.Storage.Streams.IDataWriter;
+      Windows.Storage.Streams.IInputStream;
+      Windows.Storage.Streams.InMemoryRandomAccessStream;
+      Windows.Storage.Streams.InputStreamOptions;
+      Windows.Storage.Streams.IOutputStream;
+      Windows.Storage.Streams.IRandomAccessStream;
+      Windows.Storage.Streams.UnicodeEncoding;
+    </CsWinRTIncludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- both only while building, nothing of them is shipped -->
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.1" ExcludeAssets="compile;runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="$(MetadataVersion)" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MusicVisualizer" />
+  </ItemGroup>
+</Project>

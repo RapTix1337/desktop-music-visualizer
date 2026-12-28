@@ -1,0 +1,225 @@
+using MusicVisualizer.App.Audio;
+using MusicVisualizer.App.Covers;
+using MusicVisualizer.App.Overlay;
+using MusicVisualizer.Core;
+
+namespace MusicVisualizer.App;
+
+/// <summary>Connects sound, colours and picture, and keeps the settings. Belongs to the thread of the user interface.</summary>
+internal sealed class Visualizer : IDisposable
+{
+    private const float Quietest = 3e-5f; // about -90 dB: worth waking up for
+
+    private readonly string _settingsFile;
+    private readonly Func<IReadOnlyList<ScreenInfo>> _findScreens;
+    private readonly SpectrumAnalyzer _analyzer = new();
+    private readonly OverlayWindow _window = new();
+    private readonly Renderer _renderer;
+    private readonly ProgramListener _listener;
+    private readonly CoverWatcher _covers;
+    private readonly Lock _colours = new(); // covers arrive on another thread
+    private Palette _cover = Palette.Ember;
+    private Palette? _draft;
+    private IReadOnlyList<ScreenInfo> _screens = [];
+    private ScreenInfo _screen = new("", new(0, 0, 1920, 1080), new(0, 0, 1920, 1080), 1, 60, true); // until there is a real one
+
+    public Visualizer(string settingsFile, FrameLog? log = null, Func<IReadOnlyList<ScreenInfo>>? findScreens = null)
+    {
+        _settingsFile = settingsFile;
+        _findScreens = findScreens ?? Screens.All;
+        FirstStart = !File.Exists(settingsFile);
+        Settings = Settings.Load(settingsFile);
+        _analyzer.Sensitivity = Settings.Sensitivity;
+        if (FirstStart) Save();
+        Place();
+        _renderer = new(_window.Handle, Surface, _analyzer, Settings.Visible, Settings.Style, _screens.Select(s => s.RefreshRate).DefaultIfEmpty(60).Max(), log);
+        ShowColours();
+        // Windows also says so while the picture is on its way to a screen with another scaling
+        _window.ScreensChanged += () => { if (!_findScreens().SequenceEqual(_screens)) Place(raise: true); };
+        _listener = new(Settings.Program, Hear);
+        _covers = new(() => (_listener.Program, _listener.Current), CoverChanged);
+    }
+
+    public Settings Settings { get; private set; }
+
+    /// <summary>Whether there were no settings yet.</summary>
+    public bool FirstStart { get; }
+
+    /// <summary>Whether something is on screen right now.</summary>
+    public bool Showing => _renderer.Showing;
+
+    /// <summary>Where the picture is, in pixels.</summary>
+    public Area Picture => _window.Area;
+
+    /// <summary>Where the picture would be with the other of the two sizes: as a ring, or in any other style if it is a ring.</summary>
+    public Area OtherPicture =>
+        Placement.Place(_screen, Settings.SizeOf(Settings.Style == StyleName.Ring ? StyleName.Bars : StyleName.Ring), Settings.Spot);
+
+    /// <summary>The screen the picture is on.</summary>
+    public ScreenInfo Screen => _screen;
+
+    /// <summary>The colours of the cover, or what stands in for them.</summary>
+    public Palette Cover { get { lock (_colours) return _cover; } }
+
+    /// <summary>The colours of the picture.</summary>
+    public Palette Colours { get { lock (_colours) return _draft ?? Settings.PaletteWith(_cover); } }
+
+    /// <summary>See <see cref="SpectrumAnalyzer.UsedSensitivity"/>.</summary>
+    public int Sensitivity => _analyzer.UsedSensitivity;
+
+    /// <summary>
+    /// Raised whenever the picture may have changed its place or size. True if it had to, because there are other screens now;
+    /// then it is also in front of all other windows again.
+    /// </summary>
+    public event Action<bool>? Placed;
+
+    public IReadOnlyList<ScreenInfo> FindScreens() => _findScreens();
+
+    /// <summary>The levels in the picture right now, or false if nothing is on screen.</summary>
+    public bool CopyLevels(Span<float> levels) => _renderer.CopyLevels(levels);
+
+    public void Listen(string program)
+    {
+        if (program == Settings.Program) return;
+        _listener.Program = program;
+        Change(Settings with { Program = program });
+    }
+
+    public void Show(bool visible)
+    {
+        _renderer.Enabled = visible;
+        Change(Settings with { Visible = visible });
+    }
+
+    /// <summary>Only remembers it, see <see cref="Updates"/>.</summary>
+    public void UpdateAutomatically(bool automatic) => Change(Settings with { AutomaticUpdates = automatic });
+
+    public void Use(StyleName style)
+    {
+        Change(Settings with { Style = style });
+        Place();
+        _renderer.Show(style);
+    }
+
+    public void Use(ColourName colours)
+    {
+        Change(Settings with { Colours = colours, ChosenTheme = null });
+        ShowColours();
+    }
+
+    public void Use(Theme theme)
+    {
+        Change(Settings with { ChosenTheme = theme.Name });
+        ShowColours();
+    }
+
+    /// <summary>Adds a theme, or puts it in the place of another one, and uses it.</summary>
+    public void Keep(Theme theme, string? instead)
+    {
+        Change(Settings.WithTheme(theme, instead));
+        ShowColours();
+    }
+
+    public void Forget(Theme theme)
+    {
+        Change(Settings.WithoutTheme(theme.Name));
+        ShowColours();
+    }
+
+    /// <summary>Shows colours that are still being mixed and remembers nothing of them. Null returns to the chosen ones.</summary>
+    public void Try(Palette? draft)
+    {
+        lock (_colours) _draft = draft;
+        ShowColours();
+    }
+
+    /// <param name="sensitivity">Null to adapt to any volume.</param>
+    /// <param name="save">False while the user is still pulling, because the file would be written dozens of times.</param>
+    public void Adjust(int? sensitivity, bool save = true)
+    {
+        _analyzer.Sensitivity = sensitivity;
+        Settings = Settings with { Sensitivity = sensitivity };
+        if (save) Save();
+    }
+
+    /// <summary>Shows the picture even while it is hidden or nothing plays, so that it can be moved.</summary>
+    public void Pin(bool pinned) => _renderer.Pinned = pinned;
+
+    /// <summary>Puts the picture there for the moment; <see cref="KeepPlace"/> remembers it.</summary>
+    public void MoveTo(Area picture, ScreenInfo screen) => Put(picture, screen, raise: false);
+
+    public void KeepPlace(bool withSize)
+    {
+        var settings = Settings with { Spot = Placement.SpotOf(Picture, _screen) };
+        Change(withSize ? settings.WithSize(settings.Style, Placement.SizeOf(Picture, _screen)) : settings);
+    }
+
+    public void ResetPlace()
+    {
+        Change(Settings with { Spot = null, Size = null, RingSize = null });
+        Place();
+    }
+
+    public void Dispose()
+    {
+        _covers.Dispose();
+        _listener.Dispose();
+        _renderer.Dispose();
+        _window.Dispose();
+    }
+
+    private Surface Surface => new(Picture.Width, Picture.Height, _screen.Scale);
+
+    /// <summary>
+    /// Puts the picture where the settings want it. While its screen is missing that is a place on the main screen,
+    /// but the settings keep the wanted one, so it returns together with the screen.
+    /// </summary>
+    /// <param name="raise">In front of all other windows again, because a program that fills the screen may just have started.</param>
+    private void Place(bool raise = false)
+    {
+        _screens = _findScreens();
+        // for a moment there may be no screen at all, for example while the graphics driver is updated
+        var screen = Placement.ScreenFor(_screens, Settings.Spot?.Screen) ?? _screen;
+        Put(Placement.Place(screen, Settings.SizeOf(Settings.Style), Settings.Spot), screen, raise);
+    }
+
+    private void Put(Area picture, ScreenInfo screen, bool raise)
+    {
+        _screen = screen;
+        _window.MoveTo(picture, raise);
+        _renderer?.Resize(Surface); // not there yet at the start
+        Placed?.Invoke(raise);
+    }
+
+    private void CoverChanged(Palette? cover)
+    {
+        lock (_colours)
+        {
+            _cover = cover ?? Palette.Ember;
+            ShowColours();
+        }
+    }
+
+    private void ShowColours()
+    {
+        lock (_colours) _renderer.Show(Colours, atOnce: _draft is not null);
+    }
+
+    private void Hear(ReadOnlySpan<float> mono)
+    {
+        _analyzer.Add(mono);
+        if (mono.ContainsAnyExceptInRange(-Quietest, Quietest)) _renderer.SoundArrived();
+    }
+
+    private void Change(Settings settings)
+    {
+        Settings = settings;
+        Save();
+    }
+
+    private void Save()
+    {
+        try { Settings.Save(_settingsFile); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // works on, just forgets it at the next start
+    }
+}

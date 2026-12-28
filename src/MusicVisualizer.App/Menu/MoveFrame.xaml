@@ -1,0 +1,64 @@
+<Window x:Class="MusicVisualizer.App.Menu.MoveFrame" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Move and resize" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize" Focusable="True" FocusVisualStyle="{x:Null}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Theme.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- the visible square is small, the area that can be hit is not -->
+      <Style x:Key="Corner" TargetType="Border">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Background" Value="#01000000" />
+      </Style>
+      <Style x:Key="Square" TargetType="Border">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Height" Value="12" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Background" Value="{StaticResource Ink}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+        <Setter Property="BorderThickness" Value="2" />
+      </Style>
+      <Style x:Key="Tool" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="Background" Value="{StaticResource Ground}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Face" CornerRadius="9" MinHeight="36" Padding="14,0" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                <ContentPresenter VerticalAlignment="Center" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource Ink}" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource Ink}" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Canvas>
+    <Border x:Name="Inside" Background="#26ff7d5c" BorderBrush="{StaticResource Accent}" BorderThickness="2" CornerRadius="3" Cursor="SizeAll" />
+    <Border x:Name="TopLeft" Style="{StaticResource Corner}" Cursor="SizeNWSE"><Border Style="{StaticResource Square}" /></Border>
+    <Border x:Name="TopRight" Style="{StaticResource Corner}" Cursor="SizeNESW"><Border Style="{StaticResource Square}" /></Border>
+    <Border x:Name="BottomLeft" Style="{StaticResource Corner}" Cursor="SizeNESW"><Border Style="{StaticResource Square}" /></Border>
+    <Border x:Name="BottomRight" Style="{StaticResource Corner}" Cursor="SizeNWSE"><Border Style="{StaticResource Square}" /></Border>
+    <StackPanel x:Name="Tools" Orientation="Horizontal">
+      <Button Style="{StaticResource Tool}" Background="{StaticResource Accent}" BorderBrush="{StaticResource Accent}" Foreground="#2a1012" Content="Done" Click="DoneClicked" Margin="0,0,6,0" />
+      <Button Style="{StaticResource Tool}" Content="Reset" Click="ResetClicked" />
+    </StackPanel>
+  </Canvas>
+</Window>

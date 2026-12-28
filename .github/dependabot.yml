@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Stays at the oldest Windows that the program supports.
+      - dependency-name: Microsoft.Windows.SDK.Contracts
+    groups:
+      # The two always need the same version.
+      velopack:
+        patterns: [Velopack, vpk]
+      drawing:
+        patterns: ["Vortice.*"]
+      tests:
+        patterns: ["xunit*", Microsoft.NET.Test.Sdk]
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
