@@ -1,0 +1,43 @@
+name: Something does not work
+description: Tell what happens and how to make it happen again
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Start ...
+        2. Click ...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom of the menu
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Version of Windows
+      description: Press the Windows key, type winver and press Enter
+      placeholder: Windows 11, 25H2
+    validations:
+      required: true
+  - type: input
+    id: program
+    attributes:
+      label: Which program does it react to?
+  - type: textarea
+    id: error
+    attributes:
+      label: Error
+      description: If it has crashed, the content of the file error.txt from the folder %AppData%\MusicVisualizer. Everyone can read this, so please remove anything private, such as your name in a path.
+      render: text

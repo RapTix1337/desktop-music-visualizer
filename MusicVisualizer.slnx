@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MusicVisualizer.App/MusicVisualizer.App.csproj" />
+    <Project Path="src/MusicVisualizer.Core/MusicVisualizer.Core.csproj" />
+    <Project Path="src/MusicVisualizer.Media/MusicVisualizer.Media.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MusicVisualizer.Tests/MusicVisualizer.Tests.csproj" />
+    <Project Path="tests/ToneProbe/ToneProbe.csproj" />
+  </Folder>
+</Solution>

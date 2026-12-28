@@ -1,0 +1,113 @@
+# Publishes a new version: Actions > Release > Run workflow, then type in its number.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Number of the new version, such as 1.2.3
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # all commits and tags, for the list of changes
+      - name: Check the number and list the changes
+        id: before
+        run: |
+          $last = build/prepare-release.ps1 $env:VERSION $env:GITHUB_REF_NAME "$env:RUNNER_TEMP\notes.md"
+          "version=$last" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Get-Content "$env:RUNNER_TEMP\notes.md"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Test the calculations
+        run: dotnet test --filter Category!=Windows -- RunConfiguration.TreatNoTestsAsError=true
+      - name: Fetch the version before
+        if: steps.before.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ steps.before.outputs.version }}
+        run: |
+          gh release download "v$env:BEFORE" --pattern '*-win-Setup.exe' --dir before
+          if ($LASTEXITCODE) { throw 'The installer is missing.' }
+          gh release download "v$env:BEFORE" --pattern '*-full.nupkg' --dir packages
+          if ($LASTEXITCODE) { throw 'The package is missing.' }
+      - name: Build the packages
+        run: build/pack.ps1 $env:VERSION -Notes "$env:RUNNER_TEMP\notes.md"
+      - name: Install, update, start and remove it
+        run: |
+          $before = Get-ChildItem before -Filter *.exe -ErrorAction SilentlyContinue
+          build/try-packages.ps1 packages $env:VERSION -Before $before.FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: packages
+          if-no-files-found: error
+          retention-days: 1
+
+  # A job of its own, because only this one may change something, and it runs nothing of the program.
+  publish:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the version
+      id-token: write # sign the proof of origin
+      attestations: write # store the proof of origin
+    defaults:
+      run:
+        shell: powershell
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the number again # another version may have come out before this job was started a second time
+        run: build/prepare-release.ps1 $env:VERSION $env:GITHUB_REF_NAME "$env:RUNNER_TEMP\notes.md"
+      - name: Remove what an attempt before has left
+        run: |
+          $drafts = (gh release list --json tagName,isDraft | ConvertFrom-Json) | Where-Object { $_.isDraft -and $_.tagName -eq "v$env:VERSION" }
+          if ($drafts) { gh release delete "v$env:VERSION" --yes }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: packages
+      - name: Prove that the files were built here
+        if: ${{ !github.event.repository.private }} # not on offer for private projects
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            packages/*-win-Setup.exe
+            packages/*-win-Portable.zip
+            packages/*-${{ inputs.version }}-*.nupkg
+      - name: Publish
+        env:
+          VPK_TOKEN: ${{ github.token }}
+          VPK_SKIP_UPDATES: true
+        run: |
+          dotnet tool restore
+          if ($LASTEXITCODE) { throw 'The tool for uploading is missing.' }
+          dotnet vpk upload github --outputDir packages --repoUrl "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" --publish --tag "v$env:VERSION" --releaseName "Version $env:VERSION" --targetCommitish $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Publishing has failed.' }

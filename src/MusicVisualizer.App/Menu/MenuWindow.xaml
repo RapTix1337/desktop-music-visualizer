@@ -1,0 +1,114 @@
+<Window x:Class="MusicVisualizer.App.Menu.MenuWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:menu="clr-namespace:MusicVisualizer.App.Menu"
+        Title="Music Visualizer" Width="676" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True"
+        Background="Transparent" ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize" UseLayoutRounding="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}">
+  <Window.Resources>
+    <ResourceDictionary Source="Theme.xaml" />
+  </Window.Resources>
+  <!-- the window is always wide enough for both; what is empty is transparent for the eye and for the mouse -->
+  <Grid HorizontalAlignment="Right" VerticalAlignment="Bottom">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Border x:Name="EditorPanel" Style="{StaticResource Sheet}" Margin="12,12,0,12" Visibility="Collapsed">
+      <ScrollViewer x:Name="EditorScroll" VerticalScrollBarVisibility="Auto">
+        <menu:ThemeEditor x:Name="Editor" />
+      </ScrollViewer>
+    </Border>
+    <Border x:Name="MenuPanel" Grid.Column="1" Style="{StaticResource Sheet}" Margin="12">
+      <ScrollViewer x:Name="MenuScroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Everything">
+          <TextBlock Text="Reacts to" Foreground="{StaticResource Dim}" FontSize="13" Margin="12,8,12,6" />
+          <ScrollViewer x:Name="ProgramList" VerticalScrollBarVisibility="Auto" MaxHeight="360">
+            <ItemsControl x:Name="Programs" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <RadioButton Style="{StaticResource Row}" GroupName="Program" IsChecked="{Binding Chosen, Mode=OneWay}"
+                               Click="ProgramClicked" AutomationProperties.Name="{Binding Label}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="26" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="72" />
+                      </Grid.ColumnDefinitions>
+                      <Border CornerRadius="7" Background="{StaticResource Line}" Height="26" />
+                      <Image Source="{Binding Icon}" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
+                      <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource Dim}">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Style.Triggers>
+                                <Trigger Property="Text" Value="">
+                                  <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </StackPanel>
+                      <Border Grid.Column="2" Height="6" CornerRadius="3" Background="{StaticResource Track}" ClipToBounds="True">
+                        <Border CornerRadius="3" Background="{StaticResource Accent}" RenderTransformOrigin="0,0.5">
+                          <Border.RenderTransform>
+                            <ScaleTransform ScaleX="{Binding Level}" />
+                          </Border.RenderTransform>
+                        </Border>
+                      </Border>
+                    </Grid>
+                  </RadioButton>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Text="Style" Foreground="{StaticResource Dim}" FontSize="13" Margin="12,10,12,6" />
+          <UniformGrid x:Name="StyleTiles" Rows="1" Margin="4,0" />
+          <DockPanel Margin="12,6,12,2">
+            <TextBlock Text="Colours" Foreground="{StaticResource Dim}" FontSize="13" VerticalAlignment="Center" />
+            <Button x:Name="EditButton" Style="{StaticResource Small}" MinHeight="24" Padding="10,0" HorizontalAlignment="Right" Click="EditClicked" Content="Edit" AutomationProperties.Name="Edit theme" />
+          </DockPanel>
+          <Grid x:Name="ColourTiles" Margin="4,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.35*" />
+              <ColumnDefinition />
+              <ColumnDefinition />
+              <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+          </Grid>
+          <!-- the user's own, below the fixed ones -->
+          <ScrollViewer x:Name="ThemeList" VerticalScrollBarVisibility="Auto" MaxHeight="124">
+            <UniformGrid x:Name="ThemeTiles" Columns="4" Margin="4,0" />
+          </ScrollViewer>
+          <DockPanel Margin="12,6,6,0">
+            <TextBlock Text="Sensitivity" Foreground="{StaticResource Dim}" FontSize="13" VerticalAlignment="Center" />
+            <ToggleButton x:Name="AutomaticSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right" Click="AutomaticClicked" Content="Automatic" AutomationProperties.Name="Automatic sensitivity" />
+          </DockPanel>
+          <DockPanel x:Name="SensitivityRow" Margin="11,0,12,0">
+            <TextBlock x:Name="SensitivityValue" DockPanel.Dock="Right" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+            <menu:PullSlider x:Name="SensitivitySlider" Style="{StaticResource Strip}" Foreground="{StaticResource Accent}" SmallChange="1" LargeChange="5"
+                             TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SensitivityChanged" AutomationProperties.Name="Sensitivity" />
+          </DockPanel>
+          <Border Height="1" Background="{StaticResource Line}" Margin="12,8" />
+          <ToggleButton x:Name="MoveButton" Style="{StaticResource Command}" Click="MoveClicked" Content="Move and resize" />
+          <Button x:Name="VisibleButton" Style="{StaticResource Command}" Click="VisibleClicked" />
+          <ToggleButton x:Name="AutostartSwitch" Style="{StaticResource SwitchRow}" Click="AutostartClicked" Content="Start with Windows" />
+          <ToggleButton x:Name="UpdatesSwitch" Style="{StaticResource SwitchRow}" Click="UpdatesClicked" Content="Automatic updates" />
+          <Button x:Name="UpdateButton" Style="{StaticResource Offer}" Click="UpdateClicked" Visibility="Collapsed" AutomationProperties.Name="Restart to update">
+            <DockPanel>
+              <TextBlock x:Name="UpdateVersion" DockPanel.Dock="Right" FontSize="13" FontWeight="Normal" VerticalAlignment="Center" />
+              <TextBlock Text="Restart to update" />
+            </DockPanel>
+          </Button>
+          <Button Style="{StaticResource Command}" Click="ExitClicked" Content="Exit" />
+          <DockPanel x:Name="Footer" Margin="12,5,12,4" TextElement.FontSize="12" TextElement.Foreground="{StaticResource Dim}">
+            <TextBlock x:Name="VersionText" />
+            <TextBlock HorizontalAlignment="Right">© 2026 RapTix1337 · <Hyperlink Style="{StaticResource Link}" Click="LicencesClicked">Licences</Hyperlink></TextBlock>
+          </DockPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</Window>
