@@ -2,7 +2,7 @@
 
 Music on your Windows desktop: a transparent visualizer that lies on top of everything, lets every click through, and reacts only to the sound of the one program you choose. A call or a game in the background does not make it move.
 
-![The five styles in motion: Bars, Wave, Mirror, Dots and Ring](docs/styles.webp)
+![The five styles in motion: Bars, Wave, Mirror, Ring and Dots. All but Dots also show what is playing, each in its own way, with colours from the album cover](docs/styles.webp)
 
 - **Listens to one program**, for example your music player. The menu shows everything that makes sound right now.
 - **Takes its colours from the album cover** of the song that is playing, or uses fixed colours, or your own.
