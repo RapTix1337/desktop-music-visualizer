@@ -21,7 +21,8 @@ public class UpdatesMenuTests : UpdatesTest
     {
         Assert.False(menu.UpdatesSwitch.IsVisible);
         Assert.False(menu.UpdateButton.IsVisible);
-        Assert.Equal(On(menu.AutostartSwitch).Bottom, On(Exit(menu)).Y);
+        Assert.True(menu.AutostartSwitch.IsVisible);
+        Assert.Equal(On(menu.SettingsButton).Bottom, On(Exit(menu)).Y);
     });
 
     [Fact]
@@ -32,7 +33,8 @@ public class UpdatesMenuTests : UpdatesTest
         WithMenu(updates, menu =>
         {
             var row = menu.UpdatesSwitch;
-            Assert.Equal((On(menu.AutostartSwitch).Bottom, On(Exit(menu)).Y), (On(row).Y, On(row).Bottom));
+            Assert.True(On(menu.SettingsPanel).Contains(On(row)));
+            Assert.Equal(On(menu.AutostartSwitch).Bottom, On(row).Y);
             Assert.True(row.IsChecked);
 
             Click(row);
@@ -64,7 +66,7 @@ public class UpdatesMenuTests : UpdatesTest
             _github.Publish("1.1.0");
             Assert.InRange(SecondsUntil(() => menu.UpdateButton.IsVisible), 0, 5);
             Pump(0.3);
-            Assert.Equal((On(menu.UpdatesSwitch).Bottom, On(Exit(menu)).Y), (On(menu.UpdateButton).Y, On(menu.UpdateButton).Bottom));
+            Assert.Equal((On(menu.SettingsButton).Bottom, On(Exit(menu)).Y), (On(menu.UpdateButton).Y, On(menu.UpdateButton).Bottom));
             Assert.NotNull(Find<TextBlock>(menu.UpdateButton, t => t.Text == "Restart to update"));
             Assert.NotNull(Find<TextBlock>(menu.UpdateButton, t => t.Text == "1.1.0"));
             Assert.True(MainScreen().Work.Contains(Sheets(menu)), $"{Sheets(menu)} is not inside {MainScreen().Work}");
@@ -120,8 +122,14 @@ public class UpdatesMenuTests : UpdatesTest
             menu.MenuScroll.ScrollToEnd();
             Pump(0.2);
             var room = On(menu.MenuScroll);
-            foreach (var part in new FrameworkElement[] { menu.UpdatesSwitch, menu.UpdateButton, Exit(menu), menu.Footer })
+            foreach (var part in new FrameworkElement[] { menu.SettingsButton, menu.UpdateButton, Exit(menu), menu.Footer })
                 Assert.True(room.Contains(On(part)), $"{part.Name} at {On(part)} is outside {room}");
+            foreach (var part in new FrameworkElement[] { menu.CloseButton, menu.LayoutTiles, menu.ChangeSwitch, menu.AutostartSwitch, menu.UpdatesSwitch })
+            {
+                part.BringIntoView();
+                Pump(0.1);
+                Assert.True(On(menu.SettingsScroll).Contains(On(part)), $"{part.Name} at {On(part)} is outside {On(menu.SettingsScroll)}");
+            }
             Save(menu, "menu-update-small.png");
         }, () => [small]);
     }
@@ -131,6 +139,7 @@ public class UpdatesMenuTests : UpdatesTest
         using var visualizer = screens is null ? new Visualizer(SettingsFile) : new Visualizer(SettingsFile, null, screens);
         var menu = new MenuWindow(visualizer, new MoveFrame(visualizer), NoAutostart, updates);
         menu.Toggle();
+        Desktop.Click(menu.SettingsButton);
         Pump(0.6);
         test(menu);
         menu.Close();

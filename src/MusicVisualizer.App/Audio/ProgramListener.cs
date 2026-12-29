@@ -20,12 +20,13 @@ internal sealed class ProgramListener : IDisposable
     private readonly AutoResetEvent _lookNow = new(false);
     private volatile string _program;
     private volatile Instance? _wanted;
+    private volatile Finding _found;
     private volatile bool _reopen;
     private long _heard, _reopened;
 
     public ProgramListener(string program, SampleSink sink, Func<int, ISoundCapture>? open = null)
     {
-        (_program, _sink, _open) = (program, sink, open ?? (id => new ProcessLoopbackCapture(id)));
+        (_program, _found, _sink, _open) = (program, new(program, null), sink, open ?? (id => new ProcessLoopbackCapture(id)));
         _looking = Run(Look, "Program lookup");
         _listening = Run(Listen, "Sound capture");
     }
@@ -39,6 +40,9 @@ internal sealed class ProgramListener : IDisposable
 
     /// <summary>The run being listened to, or null while the program is not running.</summary>
     public Instance? Current => _wanted;
+
+    /// <summary>The same together with its program. Right after another one was chosen, both are still those of the old one.</summary>
+    public (string File, Instance? Run) Found => (_found.File, _found.Run);
 
     public void Dispose()
     {
@@ -61,13 +65,15 @@ internal sealed class ProgramListener : IDisposable
 
     private void LookOnce()
     {
+        var file = _program;
         var all = Processes.All();
-        var running = ProcessTree.Roots(all, _program).Select(Processes.Find).OfType<Instance>().ToList();
+        var running = ProcessTree.Roots(all, file).Select(Processes.Find).OfType<Instance>().ToList();
         // which run has sound only matters if there are several; the levels only if nothing has been heard for a while
         var quiet = Seconds(ref _heard) > DeadAfter;
         var sessions = running.Count > 1 || (quiet && running.Count > 0)
             ? AudioSessions.Active().Select(s => (Root: ProcessTree.RootOf(all, s.ProcessId), s.Peak)).ToList() : [];
         _wanted = TargetChoice.Pick(running, _wanted, sessions.Select(s => s.Root).ToHashSet());
+        _found = new(file, _wanted);
 
         // Windows says the program is audible but nothing arrives: the capture has died, for example in standby
         if (!quiet || Seconds(ref _reopened) < RetryAfter || !sessions.Any(s => s.Root == _wanted?.Id && s.Peak > Audible)) return;
@@ -125,4 +131,6 @@ internal sealed class ProgramListener : IDisposable
         thread.Start();
         return thread;
     }
+
+    private sealed record Finding(string File, Instance? Run);
 }

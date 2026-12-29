@@ -9,6 +9,7 @@ namespace MusicVisualizer.App;
 internal sealed class Visualizer : IDisposable
 {
     private const float Quietest = 3e-5f; // about -90 dB: worth waking up for
+    private const double BackdropMargin = 10;
 
     private readonly string _settingsFile;
     private readonly Func<IReadOnlyList<ScreenInfo>> _findScreens;
@@ -17,9 +18,13 @@ internal sealed class Visualizer : IDisposable
     private readonly Renderer _renderer;
     private readonly ProgramListener _listener;
     private readonly CoverWatcher _covers;
-    private readonly Lock _colours = new(); // covers arrive on another thread
+    private readonly SongPainter _painter;
+    private readonly Lock _colours = new(); // covers and songs arrive on another thread
     private Palette _cover = Palette.Ember;
     private Palette? _draft;
+    private Playing? _playing;
+    private bool _sample;
+    private int _round;
     private IReadOnlyList<ScreenInfo> _screens = [];
     private ScreenInfo _screen = new("", new(0, 0, 1920, 1080), new(0, 0, 1920, 1080), 1, 60, true); // until there is a real one
 
@@ -33,11 +38,12 @@ internal sealed class Visualizer : IDisposable
         if (FirstStart) Save();
         Place();
         _renderer = new(_window.Handle, Surface, _analyzer, Settings.Visible, Settings.Style, _screens.Select(s => s.RefreshRate).DefaultIfEmpty(60).Max(), log);
+        _painter = new(_renderer.Show);
         ShowColours();
         // Windows also says so while the picture is on its way to a screen with another scaling
         _window.ScreensChanged += () => { if (!_findScreens().SequenceEqual(_screens)) Place(raise: true); };
         _listener = new(Settings.Program, Hear);
-        _covers = new(() => (_listener.Program, _listener.Current), CoverChanged);
+        _covers = new(() => _listener.Found, CoverChanged, SongChanged);
     }
 
     public Settings Settings { get; private set; }
@@ -48,8 +54,11 @@ internal sealed class Visualizer : IDisposable
     /// <summary>Whether something is on screen right now.</summary>
     public bool Showing => _renderer.Showing;
 
+    /// <summary>The song whose infos are on screen right now.</summary>
+    public Song? ShownSong => _renderer.ShownSong;
+
     /// <summary>Where the picture is, in pixels.</summary>
-    public Area Picture => _window.Area;
+    public Area Picture { get; private set; }
 
     /// <summary>Where the picture would be with the other of the two sizes: as a ring, or in any other style if it is a ring.</summary>
     public Area OtherPicture =>
@@ -83,6 +92,11 @@ internal sealed class Visualizer : IDisposable
         if (program == Settings.Program) return;
         _listener.Program = program;
         Change(Settings with { Program = program });
+        lock (_colours)
+        {
+            _playing = null;
+            ShowSong();
+        }
     }
 
     public void Show(bool visible)
@@ -97,8 +111,26 @@ internal sealed class Visualizer : IDisposable
     public void Use(StyleName style)
     {
         Change(Settings with { Style = style });
+        if (_sample) _round++; // whoever tries styles in the settings wants to see the infos in each
         Place();
         _renderer.Show(style);
+    }
+
+    /// <summary>What to show about the song. Shows it at once, even if it has been seen long enough.</summary>
+    public void Use(SongInfo info)
+    {
+        Change(Settings with { Song = info });
+        _round++;
+        Put(Picture, _screen, raise: false); // the backdrop needs a margin
+    }
+
+    /// <summary>Shows the picture as long as the settings are open, with an invented song if there is none.</summary>
+    public void Preview(bool on)
+    {
+        _sample = on;
+        if (on) _round++; // to see what it is like, even if the song has been seen long enough
+        Pin(on);
+        ShowSong();
     }
 
     public void Use(ColourName colours)
@@ -164,11 +196,19 @@ internal sealed class Visualizer : IDisposable
     {
         _covers.Dispose();
         _listener.Dispose();
+        _painter.Dispose();
         _renderer.Dispose();
         _window.Dispose();
     }
 
-    private Surface Surface => new(Picture.Width, Picture.Height, _screen.Scale);
+    private Surface Surface
+    {
+        get
+        {
+            var area = _window.Area;
+            return new(area.Width, area.Height, _screen.Scale, Picture with { X = Picture.X - area.X, Y = Picture.Y - area.Y });
+        }
+    }
 
     /// <summary>
     /// Puts the picture where the settings want it. While its screen is missing that is a place on the main screen,
@@ -185,9 +225,11 @@ internal sealed class Visualizer : IDisposable
 
     private void Put(Area picture, ScreenInfo screen, bool raise)
     {
-        _screen = screen;
-        _window.MoveTo(picture, raise);
+        lock (_colours) (_screen, Picture) = (screen, picture);
+        var margin = Settings.Song is { Backdrop: true, Layout: not SongLayout.Off };
+        _window.MoveTo(margin ? Placement.WithMargin(picture, screen, BackdropMargin) : picture, raise);
         _renderer?.Resize(Surface); // not there yet at the start
+        ShowSong();
         Placed?.Invoke(raise);
     }
 
@@ -200,9 +242,38 @@ internal sealed class Visualizer : IDisposable
         }
     }
 
+    private void SongChanged(Playing playing)
+    {
+        lock (_colours)
+        {
+            if (playing.Program != Settings.Program) return; // still about the program before
+            _playing = playing;
+            ShowSong();
+        }
+    }
+
     private void ShowColours()
     {
-        lock (_colours) _renderer.Show(Colours, atOnce: _draft is not null);
+        lock (_colours)
+        {
+            _renderer.Show(Colours, atOnce: _draft is not null);
+            ShowSong();
+        }
+    }
+
+    /// <summary>Has to be called whenever something changes that the infos depend on.</summary>
+    private void ShowSong()
+    {
+        if (_painter is null) return; // not there yet at the start
+        lock (_colours)
+        {
+            var info = Settings.Song;
+            var song = _playing?.Song ?? (_sample ? Song.Sample : null);
+            var position = song == Song.Sample ? new SongPosition(70, 200, false, 1, default) : _playing?.Position;
+            _renderer.Show(position);
+            _painter.Paint(song is null || info.Layout == SongLayout.Off ? null : new(new(song, info.Layout, _round), info, _playing?.Cover, position is not null,
+                Colours.Text, Settings.Style == StyleName.Ring, (float)(Picture.Width / _screen.Scale), (float)(Picture.Height / _screen.Scale), _screen.Scale));
+        }
     }
 
     private void Hear(ReadOnlySpan<float> mono)

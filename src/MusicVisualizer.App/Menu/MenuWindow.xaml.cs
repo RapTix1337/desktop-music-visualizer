@@ -17,7 +17,7 @@ namespace MusicVisualizer.App.Menu;
 
 /// <summary>
 /// The menu next to the clock. Shows what makes sound right now and closes when the user clicks elsewhere,
-/// but not while colours are being mixed in the panel to its left.
+/// but not while colours are being mixed. To its left there is room for one more panel: the settings or the colour picker.
 /// </summary>
 internal sealed partial class MenuWindow : Window
 {
@@ -32,6 +32,7 @@ internal sealed partial class MenuWindow : Window
     private readonly Updates _updates;
     private readonly Dictionary<StyleName, (RadioButton Tile, StylePreview Preview)> _styles = [];
     private readonly Dictionary<ColourName, RadioButton> _colours = [];
+    private readonly Dictionary<SongLayout, RadioButton> _layouts = [];
     private readonly float[] _levels = new float[Bars.Count];
     private readonly ObservableCollection<ProgramRow> _rows = [];
     private readonly List<string> _seen = [];
@@ -60,6 +61,10 @@ internal sealed partial class MenuWindow : Window
         {
             _colours[colours] = AddTile(ColourTiles, TileGroup, Palette.NameOf(colours), Fill(Palette.Fixed(colours)), 26, default, () => visualizer.Use(colours));
         }
+        foreach (var layout in Enum.GetValues<SongLayout>())
+        {
+            _layouts[layout] = AddTile(LayoutTiles, "Song info", layout.ToString(), new LayoutPreview(layout), 42, default, () => Choose(visualizer.Settings.Song with { Layout = layout }));
+        }
         Editor.Mixed += Try;
         Editor.Saved += () => StopEditing(() => _visualizer.Keep(Editor.Draft, _edited?.Name));
         Editor.Deleted += () => StopEditing(() => _visualizer.Forget(_edited!));
@@ -74,6 +79,7 @@ internal sealed partial class MenuWindow : Window
         {
             if (e.Key != Key.Escape) return;
             if (_editing) StopEditing();
+            else if (SettingsPanel.IsVisible) ShowSettings(false);
             else Dismiss();
         };
         visualizer.Placed += otherScreens => { if (otherScreens && IsVisible) Dispatcher.BeginInvoke(Place); };
@@ -124,6 +130,7 @@ internal sealed partial class MenuWindow : Window
         UpdateVersion.Text = _updates.Waiting;
         UpdateButton.Visibility = _updates.Waiting is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateTiles();
+        UpdateSong();
         UpdateSensitivity();
         for (var i = 0; i < programs.Count; i++)
         {
@@ -184,6 +191,20 @@ internal sealed partial class MenuWindow : Window
         AddTile(ThemeTiles, TileGroup, "New", plus, 26, default, () => Edit(null));
     }
 
+    private void UpdateSong()
+    {
+        var info = _visualizer.Settings.Song;
+        foreach (var (layout, tile) in _layouts) tile.IsChecked = layout == info.Layout;
+        (AlbumSwitch.IsChecked, ProgressSwitch.IsChecked, BackdropSwitch.IsChecked, ChangeSwitch.IsChecked) = (info.Album, info.Progress, info.Backdrop, info.OnlyOnChange);
+        SongSwitches.IsEnabled = info.Layout != SongLayout.Off;
+    }
+
+    private void Choose(SongInfo info)
+    {
+        _visualizer.Use(info);
+        UpdateSong();
+    }
+
     private void UpdateSensitivity()
     {
         var automatic = _visualizer.Settings.Sensitivity is null;
@@ -199,6 +220,7 @@ internal sealed partial class MenuWindow : Window
     private void Edit(Theme? theme)
     {
         if (_editing) return;
+        ShowSettings(false);
         _frame.Stop();
         var themes = _visualizer.Settings.Themes;
         var name = theme?.Name ?? Enumerable.Range(1, themes.Count + 1).Select(i => $"Theme {i}").First(n => themes.All(t => !Theme.SameName(t.Name, n)));
@@ -234,11 +256,26 @@ internal sealed partial class MenuWindow : Window
     private void ShowEditor()
     {
         EditorPanel.Visibility = _editing ? Visibility.Visible : Visibility.Collapsed;
-        ColourTiles.IsEnabled = ThemeTiles.IsEnabled = MoveButton.IsEnabled = VisibleButton.IsEnabled = UpdateButton.IsEnabled = !_editing;
+        ColourTiles.IsEnabled = ThemeTiles.IsEnabled = MoveButton.IsEnabled = VisibleButton.IsEnabled = SettingsButton.IsEnabled = UpdateButton.IsEnabled = !_editing;
         Update();
         UpdateLayout();
         Place();
     }
+
+    private void ShowSettings(bool open)
+    {
+        SettingsButton.IsChecked = open;
+        if (open == SettingsPanel.IsVisible) return;
+        if (open) _frame.Stop();
+        else if (SettingsPanel.IsKeyboardFocusWithin) SettingsButton.Focus(); // so that Esc still works
+        SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        _visualizer.Preview(open);
+        UpdateLayout();
+        Place();
+    }
+
+    /// <summary>What is open to the left of the menu.</summary>
+    private Border? SidePanel => _editing ? EditorPanel : SettingsPanel.IsVisible ? SettingsPanel : null;
 
     private void Place()
     {
@@ -247,11 +284,11 @@ internal sealed partial class MenuWindow : Window
         var dpi = VisualTreeHelper.GetDpi(this);
         // the list of programs gets shorter first; if that is not enough, everything scrolls
         var room = screen.Work.Height / dpi.DpiScaleY - (MenuPanel.ActualHeight - MenuScroll.ActualHeight) - MenuPanel.Margin.Top - MenuPanel.Margin.Bottom;
-        MenuScroll.MaxHeight = EditorScroll.MaxHeight = room;
+        MenuScroll.MaxHeight = EditorScroll.MaxHeight = SettingsScroll.MaxHeight = room;
         ProgramList.MaxHeight = Math.Clamp(room - (Everything.ActualHeight - ProgramList.ActualHeight), ShortestList, LongestList);
-        var shown = MenuPanel.ActualWidth + MenuPanel.Margin.Left + MenuPanel.Margin.Right + (_editing ? EditorPanel.ActualWidth + EditorPanel.Margin.Left : 0);
+        var shown = MenuPanel.ActualWidth + MenuPanel.Margin.Left + MenuPanel.Margin.Right + (SidePanel is { } side ? side.ActualWidth + side.Margin.Left : 0);
         int width = (int)Math.Ceiling(shown * dpi.DpiScaleX), height = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
-        var area = _visualizer.Settings.Visible || _frame.IsVisible || _editing
+        var area = _visualizer.Settings.Visible || _frame.IsVisible || SidePanel is not null
             ? Placement.BesideClock(screen.Work, width, height, _visualizer.Picture, _visualizer.OtherPicture)
             : Placement.BesideClock(screen.Work, width, height);
         // the free part of the window, on the left, does not count
@@ -262,6 +299,7 @@ internal sealed partial class MenuWindow : Window
     {
         if (!IsVisible) return;
         StopEditing();
+        ShowSettings(false);
         _timer.Stop();
         _closed = Stopwatch.GetTimestamp();
         Hide();
@@ -290,6 +328,7 @@ internal sealed partial class MenuWindow : Window
 
     private void MoveClicked(object sender, RoutedEventArgs e)
     {
+        ShowSettings(false); // before the frame, because both keep the picture on the screen
         // the frame first: it may only take the keyboard while this program has it
         if (_frame.IsVisible) _frame.Stop();
         else _frame.Start();
@@ -302,6 +341,18 @@ internal sealed partial class MenuWindow : Window
         _visualizer.Show(!_visualizer.Settings.Visible);
         Dismiss();
     }
+
+    private void SettingsClicked(object sender, RoutedEventArgs e) => ShowSettings(!SettingsPanel.IsVisible);
+
+    private void CloseClicked(object sender, RoutedEventArgs e) => ShowSettings(false);
+
+    private void SongClicked(object sender, RoutedEventArgs e) => Choose(_visualizer.Settings.Song with
+    {
+        Album = AlbumSwitch.IsChecked == true,
+        Progress = ProgressSwitch.IsChecked == true,
+        Backdrop = BackdropSwitch.IsChecked == true,
+        OnlyOnChange = ChangeSwitch.IsChecked == true,
+    });
 
     private void AutostartClicked(object sender, RoutedEventArgs e)
     {

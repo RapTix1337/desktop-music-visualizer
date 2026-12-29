@@ -94,8 +94,12 @@
           <Border Height="1" Background="{StaticResource Line}" Margin="12,8" />
           <ToggleButton x:Name="MoveButton" Style="{StaticResource Command}" Click="MoveClicked" Content="Move and resize" />
           <Button x:Name="VisibleButton" Style="{StaticResource Command}" Click="VisibleClicked" />
-          <ToggleButton x:Name="AutostartSwitch" Style="{StaticResource SwitchRow}" Click="AutostartClicked" Content="Start with Windows" />
-          <ToggleButton x:Name="UpdatesSwitch" Style="{StaticResource SwitchRow}" Click="UpdatesClicked" Content="Automatic updates" />
+          <ToggleButton x:Name="SettingsButton" Style="{StaticResource Command}" Click="SettingsClicked" AutomationProperties.Name="Settings">
+            <DockPanel>
+              <Path DockPanel.Dock="Right" Data="M0,0 L4.5,4.5 L0,9" Stroke="{StaticResource Dim}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,3,0" />
+              <TextBlock Text="Settings" />
+            </DockPanel>
+          </ToggleButton>
           <Button x:Name="UpdateButton" Style="{StaticResource Offer}" Click="UpdateClicked" Visibility="Collapsed" AutomationProperties.Name="Restart to update">
             <DockPanel>
               <TextBlock x:Name="UpdateVersion" DockPanel.Dock="Right" FontSize="13" FontWeight="Normal" VerticalAlignment="Center" />
@@ -107,6 +111,32 @@
             <TextBlock x:Name="VersionText" />
             <TextBlock HorizontalAlignment="Right">© 2026 RapTix1337 · <Hyperlink Style="{StaticResource Link}" Click="LicencesClicked">Licences</Hyperlink></TextBlock>
           </DockPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+    <!-- in the same place as the colour picker, so only one of them is open; comes after the menu for the tab key -->
+    <Border x:Name="SettingsPanel" Style="{StaticResource Sheet}" Margin="12,12,0,12" Visibility="Collapsed">
+      <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <DockPanel Margin="12,4,4,4">
+            <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Icon}" Click="CloseClicked" AutomationProperties.Name="Close settings">
+              <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{StaticResource Ink}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            </Button>
+            <TextBlock Text="Settings" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Text="Song info" Foreground="{StaticResource Dim}" FontSize="13" Margin="12,4,12,6" />
+          <UniformGrid x:Name="LayoutTiles" Rows="1" Margin="4,0" />
+          <StackPanel x:Name="SongSwitches" Margin="0,4,0,0">
+            <ToggleButton x:Name="AlbumSwitch" Style="{StaticResource SwitchRow}" Click="SongClicked" Content="Album" />
+            <ToggleButton x:Name="ProgressSwitch" Style="{StaticResource SwitchRow}" Click="SongClicked" Content="Progress" />
+            <ToggleButton x:Name="BackdropSwitch" Style="{StaticResource SwitchRow}" Click="SongClicked" Content="Dark backdrop" />
+            <ToggleButton x:Name="ChangeSwitch" Style="{StaticResource SwitchRow}" Click="SongClicked" Content="Only when the song changes" />
+          </StackPanel>
+          <TextBlock Text="Works with programs that tell Windows what they are playing." Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="12,6,12,0" />
+          <Border Height="1" Background="{StaticResource Line}" Margin="12,10,12,6" />
+          <TextBlock Text="General" Foreground="{StaticResource Dim}" FontSize="13" Margin="12,4,12,6" />
+          <ToggleButton x:Name="AutostartSwitch" Style="{StaticResource SwitchRow}" Click="AutostartClicked" Content="Start with Windows" />
+          <ToggleButton x:Name="UpdatesSwitch" Style="{StaticResource SwitchRow}" Click="UpdatesClicked" Content="Automatic updates" />
         </StackPanel>
       </ScrollViewer>
     </Border>

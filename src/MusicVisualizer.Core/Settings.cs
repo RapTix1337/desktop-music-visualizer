@@ -34,6 +34,8 @@ public sealed record Settings
     /// <summary>The ring is as high as wide, so it has a size of its own.</summary>
     public FrameSize? RingSize { get; init; }
 
+    public SongInfo Song { get; init; } = new();
+
     /// <summary>Whether it may go online to look for a newer version, and installs what it has fetched when it starts.</summary>
     public bool AutomaticUpdates { get; init; } = true;
 
@@ -68,6 +70,7 @@ public sealed record Settings
                 return string.IsNullOrWhiteSpace(settings?.Program) ? new() : settings with
                 {
                     ChosenTheme = settings.Theme(settings.ChosenTheme)?.Name,
+                    Song = settings.Song ?? new(),
                     Sensitivity = settings.Sensitivity is { } s ? Math.Clamp(s, 0, SpectrumAnalyzer.HighestSensitivity) : null,
                 };
             }

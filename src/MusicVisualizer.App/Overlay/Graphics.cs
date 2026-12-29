@@ -13,11 +13,24 @@ using Vortice.DXGI;
 using Vortice.Mathematics;
 using AlphaMode = Vortice.DXGI.AlphaMode;
 using BitmapInterpolationMode = Vortice.Direct2D1.BitmapInterpolationMode;
+using Box = MusicVisualizer.Core.Box;
 
 namespace MusicVisualizer.App.Overlay;
 
 /// <summary>What is drawn on, in pixels, and the scaling of its screen (1.25 for 125 %).</summary>
-internal readonly record struct Surface(int Width, int Height, double Scale);
+/// <param name="Inside">Where on it the picture is, if there is a margin around it for a backdrop.</param>
+internal readonly record struct Surface(int Width, int Height, double Scale, Area? Inside = null)
+{
+    public Area Picture => Inside ?? new(0, 0, Width, Height);
+}
+
+/// <summary>A finished drawing: blue, green, red and opacity for each pixel, already multiplied. Compared by identity.</summary>
+internal sealed class Pixels(int width, int height, byte[] data)
+{
+    public int Width => width;
+    public int Height => height;
+    public byte[] Data => data;
+}
 
 /// <summary>Draws on the graphics card straight into the transparent window. Belongs to one thread.</summary>
 internal sealed class Graphics : ICanvas, IDisposable
@@ -36,6 +49,9 @@ internal sealed class Graphics : ICanvas, IDisposable
     private readonly ID2D1SolidColorBrush[] _brushes = new ID2D1SolidColorBrush[Shades];
     private readonly Color4[] _shades = new Color4[Shades];
     private readonly Dictionary<float, ID2D1LinearGradientBrush> _waves = [];
+    private readonly Dictionary<Pixels, ID2D1Bitmap1> _drawings = [];
+    private readonly HashSet<Pixels> _drawn = []; // in this picture
+    private readonly ID2D1SolidColorBrush _any;
     private readonly AutoResetEvent _frameWanted;
     private ID2D1Bitmap1? _target, _dot;
     private float _dotRadius;
@@ -72,6 +88,7 @@ internal sealed class Graphics : ICanvas, IDisposable
             _shapes = Keep(_context.Factory);
             _roundEnds = Keep(_shapes.CreateStrokeStyle(new StrokeStyleProperties { StartCap = CapStyle.Round, EndCap = CapStyle.Round }));
             _dots = Keep(_context.CreateSpriteBatch());
+            _any = Keep(_context.CreateSolidColorBrush(new Color4(1, 1, 1, 1), null));
             for (var i = 0; i < Shades; i++) _brushes[i] = Keep(_context.CreateSolidColorBrush(new Color4(1, 1, 1, 1), null));
             Attach();
         }
@@ -109,6 +126,38 @@ internal sealed class Graphics : ICanvas, IDisposable
         _opacity = opacity;
         _context.BeginDraw();
         _context.Clear(new Color4(0, 0, 0, 0));
+        _drawn.Clear();
+    }
+
+    /// <summary>From now on everything is measured from this point.</summary>
+    public void StartAt(float x, float y) => _context.Transform = Matrix3x2.CreateTranslation(x, y);
+
+    /// <summary>For what has the same colour in every palette.</summary>
+    public void FillRoundedRectangle(Box box, float radius, Rgb colour, float opacity)
+    {
+        _any.Color = Colour(colour);
+        _any.Opacity = opacity * _opacity;
+        _context.FillRoundedRectangle(new RoundedRectangle(new RectangleF(box.X, box.Y, box.Width, box.Height), radius, radius), _any);
+    }
+
+    /// <summary>Draws it pixel by pixel, so that text stays sharp.</summary>
+    public void Draw(Pixels drawing, float x, float y, float opacity)
+    {
+        var (from, scale) = (_context.Transform.Translation, (float)Surface.Scale);
+        float left = MathF.Round((x + from.X) * scale) / scale - from.X, top = MathF.Round((y + from.Y) * scale) / scale - from.Y;
+        Draw(drawing, new Box(left, top, drawing.Width / scale, drawing.Height / scale), opacity);
+    }
+
+    public void Draw(Pixels drawing, Box box, float opacity)
+    {
+        if (!_drawings.TryGetValue(drawing, out var bitmap))
+        {
+            using var data = drawing.Data.AsMemory().Pin();
+            unsafe { bitmap = _context.CreateBitmap(new(drawing.Width, drawing.Height), (IntPtr)data.Pointer, (uint)drawing.Width * 4, new BitmapProperties1(Premultiplied, 96, 96)); }
+            _drawings[drawing] = bitmap;
+        }
+        _drawn.Add(drawing);
+        _context.DrawBitmap(bitmap, new RawRectF(box.X, box.Y, box.Right, box.Bottom), opacity * _opacity, BitmapInterpolationMode.Linear, null);
     }
 
     public void FillRoundedRectangle(float x, float y, float width, float height, float radius, float colour, float opacity) =>
@@ -152,6 +201,7 @@ internal sealed class Graphics : ICanvas, IDisposable
         }
         var brush = Wave(firstColour);
         brush.Opacity = opacity * _opacity;
+        brush.EndPoint = new(curve[^1].X, 0);
         _context.FillGeometry(shape, brush);
     }
 
@@ -161,11 +211,13 @@ internal sealed class Graphics : ICanvas, IDisposable
     {
         _context.EndDraw().CheckError();
         _swapChain.Present((uint)interval).CheckError();
+        if (_drawings.Count > _drawn.Count) ForgetDrawings(_drawn);
     }
 
     public void Dispose()
     {
         ForgetWaves();
+        ForgetDrawings([]);
         _dot?.Dispose();
         _target?.Dispose();
         while (_resources.TryPop(out var resource)) resource.Dispose();
@@ -199,10 +251,13 @@ internal sealed class Graphics : ICanvas, IDisposable
         var side = (int)MathF.Ceiling(2 * radius * scale) + 2;
         _dot = _context.CreateBitmap(new(side, side), IntPtr.Zero, 0, new BitmapProperties1(Premultiplied, dpi, dpi, BitmapOptions.Target));
         using var white = _context.CreateSolidColorBrush(new Color4(1, 1, 1, 1), null);
+        var before = _context.Transform;
+        _context.Transform = Matrix3x2.Identity;
         _context.Target = _dot;
         _context.Clear(new Color4(0, 0, 0, 0));
         _context.FillEllipse(new Ellipse(new(side / scale / 2, side / scale / 2), radius, radius), white);
         _context.Target = _target;
+        _context.Transform = before;
     }
 
     private static Color4 Colour(Rgb c) => new(c.R / 255f, c.G / 255f, c.B / 255f, 1);
@@ -221,7 +276,16 @@ internal sealed class Graphics : ICanvas, IDisposable
         if (_waves.TryGetValue(firstColour, out var known)) return known;
         var stops = Enumerable.Range(0, WaveStops).Select(i => i / (WaveStops - 1f)).Select(x => new GradientStop(x, Colour(_palette.At((firstColour + x) % 1)))).ToArray();
         using var colours = _context.CreateGradientStopCollection(stops);
-        return _waves[firstColour] = _context.CreateLinearGradientBrush(new LinearGradientBrushProperties(new(0, 0), new((float)(Surface.Width / Surface.Scale), 0)), colours);
+        return _waves[firstColour] = _context.CreateLinearGradientBrush(new LinearGradientBrushProperties(new(0, 0), new(1, 0)), colours); // its end comes with the curve
+    }
+
+    private void ForgetDrawings(HashSet<Pixels> but)
+    {
+        foreach (var (old, bitmap) in _drawings.Where(d => !but.Contains(d.Key)).ToList())
+        {
+            bitmap.Dispose();
+            _drawings.Remove(old);
+        }
     }
 
     private void ForgetWaves()

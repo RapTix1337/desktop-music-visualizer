@@ -76,6 +76,15 @@ public static class Placement
 
     public static FrameSize SizeOf(Area picture, ScreenInfo screen) => new(picture.Width / screen.Scale, picture.Height / screen.Scale);
 
+    /// <summary>The picture with some room around it, as far as its screen has any there.</summary>
+    /// <param name="margin">In pixels of a screen with 100 %.</param>
+    public static Area WithMargin(Area picture, ScreenInfo screen, double margin)
+    {
+        var around = Pixels(margin * screen.Scale);
+        var wide = new Area(picture.X - around, picture.Y - around, picture.Width + 2 * around, picture.Height + 2 * around);
+        return wide.Overlaps(screen.Work) ? wide.Intersect(screen.Work).Union(picture) : picture;
+    }
+
     /// <summary>
     /// The place of the menu: beside the clock, but above the picture if it would cover it, or to the left of it if there is no room above.
     /// </summary>

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -9,7 +10,7 @@ using static MusicVisualizer.Tests.Desktop;
 
 namespace MusicVisualizer.Tests;
 
-/// <summary>The switch in the menu. Its entry goes to a place of its own, never to what really starts with Windows.</summary>
+/// <summary>The switch in the settings. Its entry goes to a place of its own, never to what really starts with Windows.</summary>
 [Collection("Screen"), Trait("Category", "Windows")]
 public class AutostartMenuTests : IDisposable
 {
@@ -75,13 +76,12 @@ public class AutostartMenuTests : IDisposable
     });
 
     [Fact]
-    public void The_whole_row_above_exit_reacts() => WithMenu(menu =>
+    public void The_whole_row_in_the_settings_reacts() => WithMenu(menu =>
     {
         var row = menu.AutostartSwitch;
         var exit = Find<Button>(menu, b => Equals(b.Content, "Exit"))!;
-        Assert.Equal(On(menu.VisibleButton).Bottom, On(row).Y);
-        Assert.Equal(On(row).Bottom, On(exit).Y);
-        Assert.Equal((On(exit).X, On(exit).Width, On(exit).Height), (On(row).X, On(row).Width, On(row).Height));
+        Assert.True(On(menu.SettingsPanel).Contains(On(row)));
+        Assert.Equal((On(exit).Width, On(exit).Height), (On(row).Width, On(row).Height));
 
         for (var x = 1.0; x < row.ActualWidth; x += 4)
             foreach (var y in new[] { 1, row.ActualHeight / 2, row.ActualHeight - 1 })
@@ -102,22 +102,12 @@ public class AutostartMenuTests : IDisposable
         Assert.True(menu.IsVisible);
     });
 
-    [Fact]
-    public void It_can_be_used_while_colours_are_mixed() => WithMenu(menu =>
-    {
-        Click((RadioButton)menu.ThemeTiles.Children[^1]);
-        Assert.True(menu.Editor.IsVisible);
-        Assert.True(menu.AutostartSwitch.IsEnabled);
-        Click(menu.AutostartSwitch);
-        Assert.True(menu.AutostartSwitch.IsChecked);
-        Assert.True(menu.Editor.IsVisible);
-    });
-
     private void WithMenu(Action<MenuWindow> test) => Run(() =>
     {
         using var visualizer = new Visualizer(Path.Combine(_folder, "settings.json"));
         var menu = new MenuWindow(visualizer, new MoveFrame(visualizer), _place.For(Program), NoUpdates);
         menu.Toggle();
+        Desktop.Click(menu.SettingsButton);
         Pump(0.6);
         test(menu);
         menu.Close();
@@ -129,11 +119,11 @@ public class AutostartMenuTests : IDisposable
         Desktop.Click(button);
     }
 
-    private static void Click(RadioButton tile) => Desktop.Click(tile);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 
     private static void PressSpace(UIElement element)
     {
-        SecondsUntil(() => System.Windows.Input.Mouse.LeftButton == MouseButtonState.Released); // while the user holds it, buttons ignore the space bar
+        SecondsUntil(() => GetAsyncKeyState(1) >= 0); // while the user holds the left mouse button, buttons ignore the space bar; WPF only knows about it above its own windows
         var source = PresentationSource.FromVisual(element)!;
         foreach (var what in new[] { Keyboard.KeyDownEvent, Keyboard.KeyUpEvent })
             element.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Space) { RoutedEvent = what });

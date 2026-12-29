@@ -6,6 +6,15 @@ namespace MusicVisualizer.Tests;
 public class PlacementTests
 {
     [Fact]
+    public void The_margin_for_the_backdrop_ends_at_the_edge_of_the_screen()
+    {
+        var screen = new ScreenInfo("one", new(1000, 0, 2000, 1000), new(1000, 0, 2000, 960), 1.5, 60, true);
+        Assert.Equal(new Area(1485, 485, 330, 130), Placement.WithMargin(new(1500, 500, 300, 100), screen, 10));
+        Assert.Equal(new Area(1000, 845, 315, 115), Placement.WithMargin(new(1000, 860, 300, 100), screen, 10)); // neither on the next screen nor on the taskbar
+        Assert.Equal(screen.Work, Placement.WithMargin(screen.Work, screen, 10));
+    }
+
+    [Fact]
     public void Two_areas_have_the_smaller_one_or_their_overlap_in_common()
     {
         Assert.Equal(new Area(10, 20, 30, 40), new Area(0, 0, 100, 100).Intersect(new(10, 20, 30, 40)));

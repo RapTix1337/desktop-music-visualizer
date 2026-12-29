@@ -44,6 +44,18 @@ public sealed class Palette
         return Lab.Mix(_stops[left], _stops[Math.Min(left + 1, _stops.Length - 1)], position - left).ToRgb();
     }
 
+    /// <summary>A light colour out of the middle, for text on dark ground.</summary>
+    public Rgb Text
+    {
+        get
+        {
+            var colour = At(0.45);
+            return new(Lighter(colour.R), Lighter(colour.G), Lighter(colour.B));
+
+            static byte Lighter(byte part) => (byte)Math.Round(part + (255 - part) * 0.55);
+        }
+    }
+
     public static Palette Blend(Palette from, Palette to, double share)
     {
         if (share <= 0) return from;

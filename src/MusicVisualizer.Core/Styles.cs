@@ -124,13 +124,27 @@ public sealed class DotsStyle : IStyle
 /// <summary>Rays around a disc that beats with the bass; bass at the bottom, treble at the top, both halves alike.</summary>
 public sealed class RingStyle : IStyle
 {
-    public void Draw(ICanvas canvas, ReadOnlySpan<float> levels, float width, float height, double seconds)
+    private const float Inner = 0.46f, InnerWithBass = 0.1f;
+
+    /// <summary>Where the rays begin, measured from the middle.</summary>
+    /// <param name="outer">Where they end at most.</param>
+    public static float InnerRadius(ReadOnlySpan<float> levels, float outer) => outer * (Inner + InnerWithBass * Bass(levels));
+
+    public static float LargestInnerRadius(float outer) => outer * (Inner + InnerWithBass);
+
+    private static float Bass(ReadOnlySpan<float> levels)
     {
         var bass = 0f;
         for (var i = 2; i < 14; i++) bass += levels[i] / 12;
+        return bass;
+    }
+
+    public void Draw(ICanvas canvas, ReadOnlySpan<float> levels, float width, float height, double seconds)
+    {
+        var bass = Bass(levels);
         var middle = new Vector2(width / 2, height / 2);
         var outer = Math.Min(width, height) / 2;
-        var inner = outer * (0.46f + 0.1f * bass);
+        var inner = InnerRadius(levels, outer);
         var rays = outer > 90 ? 132 : 64;
         var thickness = MathF.Tau * inner / rays * 0.55f;
         for (var i = 0; i < rays; i++)
