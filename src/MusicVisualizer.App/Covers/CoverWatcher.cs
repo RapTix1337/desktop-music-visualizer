@@ -8,10 +8,15 @@ using Windows.Storage.Streams;
 
 namespace MusicVisualizer.App.Covers;
 
+/// <summary>What the chosen program plays right now, or nothing.</summary>
+/// <param name="Program">The file name of the program that was asked.</param>
+/// <param name="Cover">The picture as the program sent it. The same one stays the same object.</param>
+internal sealed record Playing(string Program, Song? Song, byte[]? Cover, SongPosition? Position);
+
 /// <summary>
-/// Reads the cover of whatever the chosen program plays from the media controls of Windows and reports its colours.
+/// Reads what the chosen program plays from the media controls of Windows: reports the colours of the cover, and everything there is to read.
 /// Asks once a second: covers often arrive later than the title, and events for them are not reliable.
-/// Keeps nothing but a checksum of the last cover.
+/// Keeps only the last song and its cover, and only in memory.
 /// </summary>
 internal sealed class CoverWatcher : IDisposable
 {
@@ -21,13 +26,19 @@ internal sealed class CoverWatcher : IDisposable
 
     private readonly Func<(string File, Instance? Run)> _program;
     private readonly Action<Palette?> _report;
+    private readonly Action<Playing>? _tell;
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _work;
+    private Playing? _told;
+    private int _misses, _withoutLength;
+    private byte[]? _cover;
+    private string _checksum = "";
 
     /// <param name="report">Receives the colours on every change, or null if there is no cover that surely belongs to the program.</param>
-    public CoverWatcher(Func<(string File, Instance? Run)> program, Action<Palette?> report)
+    /// <param name="tell">Receives every second what is playing.</param>
+    public CoverWatcher(Func<(string File, Instance? Run)> program, Action<Palette?> report, Action<Playing>? tell = null)
     {
-        (_program, _report) = (program, report);
+        (_program, _report, _tell) = (program, report, tell);
         _work = Task.Run(Watch);
     }
 
@@ -46,14 +57,25 @@ internal sealed class CoverWatcher : IDisposable
         {
             do
             {
+                var (file, run) = ("", (Instance?)null);
+                Song? song = null;
+                SongPosition? position = null;
+                byte[]? cover = null;
                 try
                 {
+                    (file, run) = _program();
                     manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-                    var cover = await ReadCover(manager);
-                    var checksum = cover is null ? "" : Convert.ToHexString(SHA256.HashData(cover));
-                    if (checksum == last) continue;
+                    if (FindSession(manager, file, run) is { } session && await session.TryGetMediaPropertiesAsync() is { } media)
+                    {
+                        song = Song.From(media.Title, media.Artist, media.AlbumTitle);
+                        position = ReadPosition(session);
+                        cover = await ReadCover(media);
+                    }
+                    if (cover is null && MayBeAMoment(file, run, song)) continue;
+                    cover = Remember(cover);
+                    if (_checksum == last) continue;
                     var palette = cover is null ? null : CoverPalette.From(await Decode(cover));
-                    last = checksum;
+                    last = _checksum;
                     _report(palette);
                 }
                 catch (Exception e) when (!_stop.IsCancellationRequested)
@@ -62,23 +84,71 @@ internal sealed class CoverWatcher : IDisposable
                     Debug.WriteLine(e);
                     manager = null;
                 }
+                finally
+                {
+                    Tell(file, run, song, cover, position);
+                }
             }
             while (await timer.WaitForNextTickAsync(_stop.Token));
         }
         catch (Exception) when (_stop.IsCancellationRequested) { }
     }
 
-    private async Task<byte[]?> ReadCover(GlobalSystemMediaTransportControlsSessionManager manager)
+    /// <summary>Between two songs there may be nothing for a moment. That must not flicker, so only the second miss counts.</summary>
+    private bool MayBeAMoment(string file, Instance? run, Song? song) => song is null && _misses == 0 && run is not null && file == _told?.Program;
+
+    private void Tell(string file, Instance? run, Song? song, byte[]? cover, SongPosition? position)
     {
-        var (file, run) = _program();
+        if (_tell is null || _stop.IsCancellationRequested) return;
+        var moment = MayBeAMoment(file, run, song);
+        _misses = song is null ? _misses + 1 : 0;
+        if (moment) return;
+        if (song is not null && file == _told?.Program && song == _told.Song)
+        {
+            cover ??= _told.Cover;
+            _withoutLength = position is null ? _withoutLength + 1 : 0;
+            if (_withoutLength == 1) position = _told.Position;
+        }
+        else _withoutLength = 0;
+        _tell(_told = song is null ? new(file, null, null, null) : new(file, song, cover, position));
+    }
+
+    /// <summary>Gives back the same object as last time if it is the same cover.</summary>
+    private byte[]? Remember(byte[]? cover)
+    {
+        var checksum = cover is null ? "" : Convert.ToHexString(SHA256.HashData(cover));
+        if (checksum != _checksum) (_cover, _checksum) = (cover, checksum);
+        return _cover;
+    }
+
+    private static GlobalSystemMediaTransportControlsSession? FindSession(GlobalSystemMediaTransportControlsSessionManager manager, string file, Instance? run)
+    {
         if (run is null) return null;
         var appId = Processes.AppId(run.Id);
         var own = manager.GetSessions().Where(s => MediaSessionMatch.Belongs(s.SourceAppUserModelId, file, appId)).ToList();
         if (own.Count > 1) own = [.. own.Where(s => s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)];
-        if (own is not [var session]) return null;
+        return own is [var session] ? session : null;
+    }
 
-        var media = await session.TryGetMediaPropertiesAsync();
-        if (media?.Thumbnail is null) return null;
+    private static SongPosition? ReadPosition(GlobalSystemMediaTransportControlsSession session)
+    {
+        try
+        {
+            if (session.GetTimelineProperties() is not { } time) return null;
+            var playback = session.GetPlaybackInfo();
+            return SongPosition.From(time.StartTime, time.EndTime, time.Position, playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                playback?.PlaybackRate, time.LastUpdatedTime);
+        }
+        catch (Exception e) // the title and the cover are worth more than the line
+        {
+            Debug.WriteLine(e);
+            return null;
+        }
+    }
+
+    private static async Task<byte[]?> ReadCover(GlobalSystemMediaTransportControlsSessionMediaProperties media)
+    {
+        if (media.Thumbnail is null) return null;
         using var stream = await media.Thumbnail.OpenReadAsync();
         if (stream.Size is 0 or > LargestCover) return null;
         var bytes = new byte[stream.Size];

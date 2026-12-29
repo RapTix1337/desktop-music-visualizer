@@ -57,6 +57,26 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Song_infos_are_off_until_the_user_switches_them_on()
+    {
+        Directory.CreateDirectory(_folder);
+        // written by version 1.0.1
+        System.IO.File.WriteAllText(File, """
+            { "Program": "brave.exe", "Visible": true, "Style": "Dots", "Colours": "Ice", "Themes": [], "ChosenTheme": null, "Sensitivity": 40,
+              "Spot": { "Screen": "main", "X": 0.5, "Y": 1 }, "Size": { "Width": 600, "Height": 120 }, "RingSize": null, "AutomaticUpdates": false }
+            """);
+        var settings = Settings.Load(File);
+        Assert.Equal(new SongInfo { Layout = SongLayout.Off, Album = false, Progress = false, Backdrop = false, OnlyOnChange = false }, settings.Song);
+        Assert.Equal(new Settings { Program = "brave.exe", Style = StyleName.Dots, Colours = ColourName.Ice, Sensitivity = 40, Spot = new("main", 0.5, 1), Size = new(600, 120), AutomaticUpdates = false, Themes = settings.Themes }, settings);
+
+        var chosen = settings with { Song = new() { Layout = SongLayout.Beside, Album = true, Progress = true, Backdrop = true, OnlyOnChange = true } };
+        chosen.Save(File);
+        Assert.Equal(chosen.Song, Settings.Load(File).Song);
+        System.IO.File.WriteAllText(File, """{ "Program": "brave.exe", "Song": null }""");
+        Assert.Equal(new SongInfo(), Settings.Load(File).Song);
+    }
+
+    [Fact]
     public void Ring_has_a_size_of_its_own()
     {
         var settings = new Settings().WithSize(StyleName.Ring, new(300, 300)).WithSize(StyleName.Dots, new(700, 120));

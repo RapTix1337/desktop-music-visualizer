@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -118,9 +119,11 @@ public class AutostartMenuTests : IDisposable
         Desktop.Click(button);
     }
 
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+
     private static void PressSpace(UIElement element)
     {
-        SecondsUntil(() => System.Windows.Input.Mouse.LeftButton == MouseButtonState.Released); // while the user holds it, buttons ignore the space bar
+        SecondsUntil(() => GetAsyncKeyState(1) >= 0); // while the user holds the left mouse button, buttons ignore the space bar; WPF only knows about it above its own windows
         var source = PresentationSource.FromVisual(element)!;
         foreach (var what in new[] { Keyboard.KeyDownEvent, Keyboard.KeyUpEvent })
             element.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Space) { RoutedEvent = what });

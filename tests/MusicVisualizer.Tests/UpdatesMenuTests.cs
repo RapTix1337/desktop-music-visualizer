@@ -124,7 +124,7 @@ public class UpdatesMenuTests : UpdatesTest
             var room = On(menu.MenuScroll);
             foreach (var part in new FrameworkElement[] { menu.SettingsButton, menu.UpdateButton, Exit(menu), menu.Footer })
                 Assert.True(room.Contains(On(part)), $"{part.Name} at {On(part)} is outside {room}");
-            foreach (var part in new FrameworkElement[] { menu.CloseButton, menu.AutostartSwitch, menu.UpdatesSwitch })
+            foreach (var part in new FrameworkElement[] { menu.CloseButton, menu.LayoutTiles, menu.ChangeSwitch, menu.AutostartSwitch, menu.UpdatesSwitch })
             {
                 part.BringIntoView();
                 Pump(0.1);

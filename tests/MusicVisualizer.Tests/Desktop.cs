@@ -206,21 +206,21 @@ internal sealed class Backdrop : IDisposable
     private volatile int _clicks;
 
     /// <summary>Shows it below the picture, but above everything else.</summary>
-    public static Backdrop Show(Area area)
+    public static Backdrop Show(Area area, System.Drawing.Color? colour = null)
     {
-        var backdrop = new Backdrop(area);
+        var backdrop = new Backdrop(area, colour ?? Colour);
         foreach (var overlay in Desktop.Overlays()) Desktop.SetWindowPos(overlay, -1, 0, 0, 0, 0, 0x13);
         return backdrop;
     }
 
-    private Backdrop(Area area)
+    private Backdrop(Area area, System.Drawing.Color colour)
     {
         using var shown = new ManualResetEvent(false);
         Plain? form = null;
         _thread = new Thread(() =>
         {
             SetThreadDpiAwarenessContext(-4);
-            form = new Plain(area);
+            form = new Plain(area, colour);
             form.Shown += (_, _) => shown.Set();
             form.MouseDown += (_, _) => _clicks++;
             System.Windows.Forms.Application.Run(form);
@@ -245,13 +245,13 @@ internal sealed class Backdrop : IDisposable
 
     private sealed class Plain : Form
     {
-        public Plain(Area area)
+        public Plain(Area area, System.Drawing.Color colour)
         {
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             AutoScaleMode = AutoScaleMode.None;
             Bounds = new(area.X, area.Y, area.Width, area.Height);
-            (BackColor, ShowInTaskbar) = (Colour, false);
+            (BackColor, ShowInTaskbar) = (colour, false);
         }
 
         protected override bool ShowWithoutActivation => true;

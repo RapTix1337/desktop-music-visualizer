@@ -32,6 +32,7 @@ internal sealed partial class MenuWindow : Window
     private readonly Updates _updates;
     private readonly Dictionary<StyleName, (RadioButton Tile, StylePreview Preview)> _styles = [];
     private readonly Dictionary<ColourName, RadioButton> _colours = [];
+    private readonly Dictionary<SongLayout, RadioButton> _layouts = [];
     private readonly float[] _levels = new float[Bars.Count];
     private readonly ObservableCollection<ProgramRow> _rows = [];
     private readonly List<string> _seen = [];
@@ -59,6 +60,10 @@ internal sealed partial class MenuWindow : Window
         foreach (var colours in Enum.GetValues<ColourName>())
         {
             _colours[colours] = AddTile(ColourTiles, TileGroup, Palette.NameOf(colours), Fill(Palette.Fixed(colours)), 26, default, () => visualizer.Use(colours));
+        }
+        foreach (var layout in Enum.GetValues<SongLayout>())
+        {
+            _layouts[layout] = AddTile(LayoutTiles, "Song info", layout.ToString(), new LayoutPreview(layout), 42, default, () => Choose(visualizer.Settings.Song with { Layout = layout }));
         }
         Editor.Mixed += Try;
         Editor.Saved += () => StopEditing(() => _visualizer.Keep(Editor.Draft, _edited?.Name));
@@ -125,6 +130,7 @@ internal sealed partial class MenuWindow : Window
         UpdateVersion.Text = _updates.Waiting;
         UpdateButton.Visibility = _updates.Waiting is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateTiles();
+        UpdateSong();
         UpdateSensitivity();
         for (var i = 0; i < programs.Count; i++)
         {
@@ -183,6 +189,20 @@ internal sealed partial class MenuWindow : Window
         foreach (var theme in themes) AddTile(ThemeTiles, TileGroup, theme.Name, Fill(theme.Palette), 26, default, () => _visualizer.Use(theme)).ToolTip = theme.Name;
         var plus = new TextBlock { Text = "+", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, -3, 0, 0) };
         AddTile(ThemeTiles, TileGroup, "New", plus, 26, default, () => Edit(null));
+    }
+
+    private void UpdateSong()
+    {
+        var info = _visualizer.Settings.Song;
+        foreach (var (layout, tile) in _layouts) tile.IsChecked = layout == info.Layout;
+        (AlbumSwitch.IsChecked, ProgressSwitch.IsChecked, BackdropSwitch.IsChecked, ChangeSwitch.IsChecked) = (info.Album, info.Progress, info.Backdrop, info.OnlyOnChange);
+        SongSwitches.IsEnabled = info.Layout != SongLayout.Off;
+    }
+
+    private void Choose(SongInfo info)
+    {
+        _visualizer.Use(info);
+        UpdateSong();
     }
 
     private void UpdateSensitivity()
@@ -246,8 +266,10 @@ internal sealed partial class MenuWindow : Window
     {
         SettingsButton.IsChecked = open;
         if (open == SettingsPanel.IsVisible) return;
-        if (SettingsPanel.IsKeyboardFocusWithin) SettingsButton.Focus(); // so that Esc still works
+        if (open) _frame.Stop();
+        else if (SettingsPanel.IsKeyboardFocusWithin) SettingsButton.Focus(); // so that Esc still works
         SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        _visualizer.Preview(open);
         UpdateLayout();
         Place();
     }
@@ -266,7 +288,7 @@ internal sealed partial class MenuWindow : Window
         ProgramList.MaxHeight = Math.Clamp(room - (Everything.ActualHeight - ProgramList.ActualHeight), ShortestList, LongestList);
         var shown = MenuPanel.ActualWidth + MenuPanel.Margin.Left + MenuPanel.Margin.Right + (SidePanel is { } side ? side.ActualWidth + side.Margin.Left : 0);
         int width = (int)Math.Ceiling(shown * dpi.DpiScaleX), height = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
-        var area = _visualizer.Settings.Visible || _frame.IsVisible || _editing
+        var area = _visualizer.Settings.Visible || _frame.IsVisible || SidePanel is not null
             ? Placement.BesideClock(screen.Work, width, height, _visualizer.Picture, _visualizer.OtherPicture)
             : Placement.BesideClock(screen.Work, width, height);
         // the free part of the window, on the left, does not count
@@ -306,6 +328,7 @@ internal sealed partial class MenuWindow : Window
 
     private void MoveClicked(object sender, RoutedEventArgs e)
     {
+        ShowSettings(false); // before the frame, because both keep the picture on the screen
         // the frame first: it may only take the keyboard while this program has it
         if (_frame.IsVisible) _frame.Stop();
         else _frame.Start();
@@ -322,6 +345,14 @@ internal sealed partial class MenuWindow : Window
     private void SettingsClicked(object sender, RoutedEventArgs e) => ShowSettings(!SettingsPanel.IsVisible);
 
     private void CloseClicked(object sender, RoutedEventArgs e) => ShowSettings(false);
+
+    private void SongClicked(object sender, RoutedEventArgs e) => Choose(_visualizer.Settings.Song with
+    {
+        Album = AlbumSwitch.IsChecked == true,
+        Progress = ProgressSwitch.IsChecked == true,
+        Backdrop = BackdropSwitch.IsChecked == true,
+        OnlyOnChange = ChangeSwitch.IsChecked == true,
+    });
 
     private void AutostartClicked(object sender, RoutedEventArgs e)
     {
