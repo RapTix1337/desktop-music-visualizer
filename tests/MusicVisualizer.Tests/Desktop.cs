@@ -85,7 +85,7 @@ internal static class Desktop
     /// <summary>What there is to see of the menu, with the margin for its shadow. The rest of its window is transparent.</summary>
     public static Area Sheets(MenuWindow menu)
     {
-        var panels = new[] { menu.MenuPanel, menu.EditorPanel }.Where(p => p.IsVisible).Select(p => On(p, margin: 12)).ToList();
+        var panels = new[] { menu.MenuPanel, menu.EditorPanel, menu.SettingsPanel }.Where(p => p.IsVisible).Select(p => On(p, margin: 12)).ToList();
         return panels.Aggregate((a, b) => a.Union(b));
     }
 

@@ -281,7 +281,7 @@ public sealed class ThemeTests : IDisposable
         var (menu, editor) = Open(visualizer);
         Click(menu.EditButton);
         Assert.Equal("Lagoon", editor.NameBox.Text);
-        Assert.False(menu.ColourTiles.IsEnabled || menu.ThemeTiles.IsEnabled || menu.MoveButton.IsEnabled || menu.VisibleButton.IsEnabled);
+        Assert.False(menu.ColourTiles.IsEnabled || menu.ThemeTiles.IsEnabled || menu.MoveButton.IsEnabled || menu.VisibleButton.IsEnabled || menu.SettingsButton.IsEnabled);
         Assert.True(menu.StyleTiles.IsEnabled && menu.Programs.IsEnabled && menu.SensitivitySlider.IsEnabled);
 
         // first to last, then two more
@@ -397,7 +397,7 @@ public sealed class ThemeTests : IDisposable
         Click(menu.EditButton);
         Pump(0.3);
         Assert.True(small.Work.Contains(Sheets(menu)), $"{Sheets(menu)} is not inside {small.Work}");
-        foreach (var part in new FrameworkElement[] { menu.StyleTiles, Tile(menu, "New"), Tile(menu, "Number 0"), menu.SensitivitySlider, menu.VisibleButton, menu.AutostartSwitch, editor.NameBox, editor.DeleteButton })
+        foreach (var part in new FrameworkElement[] { menu.StyleTiles, Tile(menu, "New"), Tile(menu, "Number 0"), menu.SensitivitySlider, menu.VisibleButton, menu.SettingsButton, editor.NameBox, editor.DeleteButton })
         {
             part.BringIntoView();
             Pump(0.1);

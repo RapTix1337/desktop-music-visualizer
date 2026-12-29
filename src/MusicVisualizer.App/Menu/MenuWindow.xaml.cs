@@ -17,7 +17,7 @@ namespace MusicVisualizer.App.Menu;
 
 /// <summary>
 /// The menu next to the clock. Shows what makes sound right now and closes when the user clicks elsewhere,
-/// but not while colours are being mixed in the panel to its left.
+/// but not while colours are being mixed. To its left there is room for one more panel: the settings or the colour picker.
 /// </summary>
 internal sealed partial class MenuWindow : Window
 {
@@ -74,6 +74,7 @@ internal sealed partial class MenuWindow : Window
         {
             if (e.Key != Key.Escape) return;
             if (_editing) StopEditing();
+            else if (SettingsPanel.IsVisible) ShowSettings(false);
             else Dismiss();
         };
         visualizer.Placed += otherScreens => { if (otherScreens && IsVisible) Dispatcher.BeginInvoke(Place); };
@@ -199,6 +200,7 @@ internal sealed partial class MenuWindow : Window
     private void Edit(Theme? theme)
     {
         if (_editing) return;
+        ShowSettings(false);
         _frame.Stop();
         var themes = _visualizer.Settings.Themes;
         var name = theme?.Name ?? Enumerable.Range(1, themes.Count + 1).Select(i => $"Theme {i}").First(n => themes.All(t => !Theme.SameName(t.Name, n)));
@@ -234,11 +236,24 @@ internal sealed partial class MenuWindow : Window
     private void ShowEditor()
     {
         EditorPanel.Visibility = _editing ? Visibility.Visible : Visibility.Collapsed;
-        ColourTiles.IsEnabled = ThemeTiles.IsEnabled = MoveButton.IsEnabled = VisibleButton.IsEnabled = UpdateButton.IsEnabled = !_editing;
+        ColourTiles.IsEnabled = ThemeTiles.IsEnabled = MoveButton.IsEnabled = VisibleButton.IsEnabled = SettingsButton.IsEnabled = UpdateButton.IsEnabled = !_editing;
         Update();
         UpdateLayout();
         Place();
     }
+
+    private void ShowSettings(bool open)
+    {
+        SettingsButton.IsChecked = open;
+        if (open == SettingsPanel.IsVisible) return;
+        if (SettingsPanel.IsKeyboardFocusWithin) SettingsButton.Focus(); // so that Esc still works
+        SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLayout();
+        Place();
+    }
+
+    /// <summary>What is open to the left of the menu.</summary>
+    private Border? SidePanel => _editing ? EditorPanel : SettingsPanel.IsVisible ? SettingsPanel : null;
 
     private void Place()
     {
@@ -247,9 +262,9 @@ internal sealed partial class MenuWindow : Window
         var dpi = VisualTreeHelper.GetDpi(this);
         // the list of programs gets shorter first; if that is not enough, everything scrolls
         var room = screen.Work.Height / dpi.DpiScaleY - (MenuPanel.ActualHeight - MenuScroll.ActualHeight) - MenuPanel.Margin.Top - MenuPanel.Margin.Bottom;
-        MenuScroll.MaxHeight = EditorScroll.MaxHeight = room;
+        MenuScroll.MaxHeight = EditorScroll.MaxHeight = SettingsScroll.MaxHeight = room;
         ProgramList.MaxHeight = Math.Clamp(room - (Everything.ActualHeight - ProgramList.ActualHeight), ShortestList, LongestList);
-        var shown = MenuPanel.ActualWidth + MenuPanel.Margin.Left + MenuPanel.Margin.Right + (_editing ? EditorPanel.ActualWidth + EditorPanel.Margin.Left : 0);
+        var shown = MenuPanel.ActualWidth + MenuPanel.Margin.Left + MenuPanel.Margin.Right + (SidePanel is { } side ? side.ActualWidth + side.Margin.Left : 0);
         int width = (int)Math.Ceiling(shown * dpi.DpiScaleX), height = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
         var area = _visualizer.Settings.Visible || _frame.IsVisible || _editing
             ? Placement.BesideClock(screen.Work, width, height, _visualizer.Picture, _visualizer.OtherPicture)
@@ -262,6 +277,7 @@ internal sealed partial class MenuWindow : Window
     {
         if (!IsVisible) return;
         StopEditing();
+        ShowSettings(false);
         _timer.Stop();
         _closed = Stopwatch.GetTimestamp();
         Hide();
@@ -302,6 +318,10 @@ internal sealed partial class MenuWindow : Window
         _visualizer.Show(!_visualizer.Settings.Visible);
         Dismiss();
     }
+
+    private void SettingsClicked(object sender, RoutedEventArgs e) => ShowSettings(!SettingsPanel.IsVisible);
+
+    private void CloseClicked(object sender, RoutedEventArgs e) => ShowSettings(false);
 
     private void AutostartClicked(object sender, RoutedEventArgs e)
     {
