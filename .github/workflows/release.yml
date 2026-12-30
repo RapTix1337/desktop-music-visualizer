@@ -66,6 +66,14 @@ jobs:
           path: packages
           if-no-files-found: error
           retention-days: 1
+      - name: Build the package for the Microsoft Store
+        run: build/pack-store.ps1 $env:VERSION -Output "$env:RUNNER_TEMP\store"
+      # Not among the downloads of the version, because Windows installs it only from the Store. It is uploaded there by hand.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: microsoft-store
+          path: ${{ runner.temp }}/store
+          if-no-files-found: error
 
   # A job of its own, because only this one may change something, and it runs nothing of the program.
   publish:

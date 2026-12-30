@@ -7,7 +7,8 @@ build\pack-store.ps1 1.2.0
 
 .NOTES
 The package is not signed; Microsoft does that. Windows installs it only from the Store. For a trial on your own computer,
-switch on the developer mode of Windows, unpack the package and run: Add-AppxPackage -Register <folder>\AppxManifest.xml
+switch on the developer mode of Windows, give it a name of its own, such as -Name PocketVisualizer.Trial -Publisher CN=Trial,
+unpack the package and run: Add-AppxPackage -Register <folder>\AppxManifest.xml
 #>
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
