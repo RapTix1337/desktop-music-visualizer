@@ -123,7 +123,7 @@ internal static class Desktop
     public static List<IntPtr> Overlays(int? process = null)
     {
         var found = new List<IntPtr>();
-        for (var w = FindWindowExW(0, 0, null, "Music Visualizer"); w != 0; w = FindWindowExW(0, w, null, "Music Visualizer"))
+        for (var w = FindWindowExW(0, 0, null, "Pocket Visualizer"); w != 0; w = FindWindowExW(0, w, null, "Pocket Visualizer"))
             if (GetWindowThreadProcessId(w, out var id) != 0 && id == (process ?? Environment.ProcessId) && (GetWindowLong(w, -20) & 0x20) != 0) found.Add(w);
         return found;
     }

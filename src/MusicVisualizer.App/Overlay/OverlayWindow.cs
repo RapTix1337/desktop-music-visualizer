@@ -18,7 +18,7 @@ internal sealed class OverlayWindow : NativeWindow, IDisposable
     {
         CreateHandle(new CreateParams
         {
-            Caption = "Music Visualizer",
+            Caption = "Pocket Visualizer",
             Style = Popup,
             ExStyle = Transparent | Layered | ToolWindow | NoActivate | Topmost | NoRedirectionBitmap,
         });

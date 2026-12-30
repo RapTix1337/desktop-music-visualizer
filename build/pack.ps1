@@ -41,7 +41,7 @@ try {
     $env:VPK_SKIP_UPDATES = 'true'
     Invoke-Checked {
         dotnet vpk pack --packId $Id --packVersion $Version --packDir "$work\app" --mainExe MusicVisualizer.exe --runtime win10.0.19041-x64 --outputDir $Output `
-            --packTitle 'Music Visualizer' --packAuthors RapTix1337 --icon src/MusicVisualizer.App/icon.ico --shortcuts StartMenuRoot @notesOption
+            --packTitle 'Pocket Visualizer' --packAuthors RapTix1337 --icon src/MusicVisualizer.App/icon.ico --shortcuts StartMenuRoot @notesOption
     }
 }
 finally {
