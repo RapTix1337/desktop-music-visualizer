@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The few parts of the media controls of Windows that the app needs, generated while building. Without this project
-       the app would have to ship Microsoft.Windows.SDK.NET.dll, and nothing says clearly that others may pass that file on. -->
+  <!-- The few parts of Windows that the app needs, generated while building: the media controls, and the start of the version
+       from the Microsoft Store. Without this project the app would have to ship Microsoft.Windows.SDK.NET.dll, and nothing
+       says clearly that others may pass that file on. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <MetadataVersion>10.0.19041.2</MetadataVersion>
@@ -20,6 +21,8 @@
       Windows.Storage.Streams.IRandomAccessStreamReferenceStatics;
     </CsWinRTExcludes>
     <CsWinRTIncludes>
+      Windows.ApplicationModel.IStartupTask;
+      Windows.ApplicationModel.StartupTask;
       Windows.Foundation;
       Windows.Graphics.DirectX;
       Windows.Graphics.Imaging;

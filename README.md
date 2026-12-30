@@ -1,4 +1,4 @@
-# Music Visualizer
+# Pocket Visualizer
 
 Music on your Windows desktop: a transparent visualizer that lies on top of everything, lets every click through, and reacts only to the sound of the one program you choose. A call or a game in the background does not make it move.
 
@@ -14,7 +14,7 @@ Music on your Windows desktop: a transparent visualizer that lies on top of ever
 
 ## Download
 
-**[Download the installer](https://github.com/RapTix1337/desktop-music-visualizer/releases/latest/download/RapTix1337.MusicVisualizer-win-Setup.exe)**, or the [portable version](https://github.com/RapTix1337/desktop-music-visualizer/releases/latest/download/RapTix1337.MusicVisualizer-win-Portable.zip) (unpack it anywhere and start `Music Visualizer.exe`). All versions are on the [releases page](https://github.com/RapTix1337/desktop-music-visualizer/releases).
+**[Download the installer](https://github.com/RapTix1337/desktop-music-visualizer/releases/latest/download/RapTix1337.MusicVisualizer-win-Setup.exe)**, or the [portable version](https://github.com/RapTix1337/desktop-music-visualizer/releases/latest/download/RapTix1337.MusicVisualizer-win-Portable.zip) (unpack it anywhere and start `Pocket Visualizer.exe`). All versions are on the [releases page](https://github.com/RapTix1337/desktop-music-visualizer/releases). The files and the folder for settings still carry the former name, so that updates keep working.
 
 You need Windows 11, 64-bit. Windows 10 from version 2004 on should work too, but nobody has tried it yet. Nothing else has to be installed, and you do not need administrator rights.
 
@@ -22,7 +22,7 @@ You need Windows 11, 64-bit. Windows 10 from version 2004 on should work too, bu
 
 The files are not signed, because a certificate costs money. That is why Windows says "Windows protected your PC" at the first start. If you trust the file, click **More info** and then **Run anyway**.
 
-Some Windows 11 PCs have **Smart App Control** switched on. It blocks unsigned programs completely and allows no exception for a single one, so Music Visualizer does not run there.
+Some Windows 11 PCs have **Smart App Control** switched on. It blocks unsigned programs completely and allows no exception for a single one, so Pocket Visualizer does not run there.
 
 You do not have to take my word for it. Every file is built by GitHub from the code in this repository, not on my computer. From version 1.0.1 on you can check that with the [command line program of GitHub](https://cli.github.com):
 
@@ -72,7 +72,7 @@ dotnet run --project src/MusicVisualizer.App
 dotnet test --filter Category!=Windows
 ```
 
-`dotnet test` without the filter also runs the tests that need a screen and an output device for sound; some of them move the mouse. `build\pack.ps1 1.2.3` builds the installer, the portable version and the packages for updates. How to help: [CONTRIBUTING.md](CONTRIBUTING.md).
+`dotnet test` without the filter also runs the tests that need a screen and an output device for sound; some of them move the mouse. `build\pack.ps1 1.2.3` builds the installer, the portable version and the packages for updates, `build\pack-store.ps1 1.2.3` the package for the Microsoft Store. How to help: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

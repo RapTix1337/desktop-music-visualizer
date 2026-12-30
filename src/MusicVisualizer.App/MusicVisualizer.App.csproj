@@ -4,7 +4,12 @@
     <!-- without a version of Windows, or Microsoft.Windows.SDK.NET.dll would be shipped, see MusicVisualizer.Media -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- The former name. It stays, because updates, the start with Windows and the settings depend on it. -->
     <AssemblyName>MusicVisualizer</AssemblyName>
+    <!-- what Windows shows, for example in the task manager -->
+    <AssemblyTitle>Pocket Visualizer</AssemblyTitle>
+    <Product>Pocket Visualizer</Product>
+    <Company>RapTix1337</Company>
     <RootNamespace>MusicVisualizer.App</RootNamespace>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>

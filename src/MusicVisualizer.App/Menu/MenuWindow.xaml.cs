@@ -28,7 +28,7 @@ internal sealed partial class MenuWindow : Window
 
     private readonly Visualizer _visualizer;
     private readonly MoveFrame _frame;
-    private readonly Autostart _autostart;
+    private readonly IAutostart _autostart;
     private readonly Updates _updates;
     private readonly Dictionary<StyleName, (RadioButton Tile, StylePreview Preview)> _styles = [];
     private readonly Dictionary<ColourName, RadioButton> _colours = [];
@@ -45,7 +45,7 @@ internal sealed partial class MenuWindow : Window
     private int _ticks;
     private long _closed, _updated;
 
-    public MenuWindow(Visualizer visualizer, MoveFrame frame, Autostart autostart, Updates updates)
+    public MenuWindow(Visualizer visualizer, MoveFrame frame, IAutostart autostart, Updates updates)
     {
         InitializeComponent();
         (_visualizer, _frame, _autostart, _updates) = (visualizer, frame, autostart, updates);

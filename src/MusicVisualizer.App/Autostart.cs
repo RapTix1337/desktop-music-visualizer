@@ -4,13 +4,22 @@ using MusicVisualizer.Core;
 
 namespace MusicVisualizer.App;
 
+/// <summary>Whether this program starts when the user signs in to Windows.</summary>
+internal interface IAutostart
+{
+    bool On { get; }
+
+    /// <summary>Windows may refuse; <see cref="On"/> tells what is true afterwards.</summary>
+    void Set(bool on);
+}
+
 /// <summary>
 /// Whether a program starts when the user signs in to Windows. Only Windows remembers it, never the settings,
 /// because the user can also change it in the task manager.
 /// </summary>
 /// <param name="program">Full path of the program file.</param>
 /// <param name="place">Where Windows looks, below the current user. Tests use a place of their own.</param>
-internal sealed class Autostart(string program, string place = @"Software\Microsoft\Windows\CurrentVersion")
+internal sealed class Autostart(string program, string place = @"Software\Microsoft\Windows\CurrentVersion") : IAutostart
 {
     private const string Name = "MusicVisualizer";
 

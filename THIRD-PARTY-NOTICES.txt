@@ -1,8 +1,8 @@
-Music Visualizer
+Pocket Visualizer
 Copyright (c) 2026 RapTix1337
 Licensed under the MIT licence, see the file LICENSE.
 
-Music Visualizer contains software of others. This file names all of it, with its copyright and licence.
+Pocket Visualizer contains software of others. This file names all of it, with its copyright and licence.
 
 
 Under the MIT licence (its text is in part 1)
@@ -27,7 +27,7 @@ Under the MIT licence (its text is in part 1)
       Copyright (c) 2010-2017 Alexandre Mutel, 2017-2023 Jeremy Koritzinsky, 2023-2024 Amer Koleci
       https://github.com/SharpGenTools/SharpGenTools
 
-Under licence terms of Microsoft, not under the MIT licence of Music Visualizer. Whoever uses these files or passes them on
+Under licence terms of Microsoft, not under the MIT licence of Pocket Visualizer. Whoever uses these files or passes them on
 has to agree to Microsoft's terms for them and to keep to them.
 
   coreclr.dll, Microsoft.DiaSymReader.Native.amd64.dll, PresentationNative_cor3.dll, vcruntime140_cor3.dll and wpfgfx_cor3.dll

@@ -10,7 +10,7 @@ internal sealed class TrayIcon : IDisposable
     public TrayIcon(Action clicked)
     {
         using var image = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/MusicVisualizer;component/icon.ico")).Stream;
-        _icon = new NotifyIcon { Icon = new System.Drawing.Icon(image, SystemInformation.SmallIconSize), Text = "Music Visualizer", Visible = true };
+        _icon = new NotifyIcon { Icon = new System.Drawing.Icon(image, SystemInformation.SmallIconSize), Text = "Pocket Visualizer", Visible = true };
         _icon.MouseUp += (_, e) => { if (e.Button is MouseButtons.Left or MouseButtons.Right) clicked(); };
     }
 

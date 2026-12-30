@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Describes the package for the Microsoft Store. build/pack-store.ps1 fills in the version.
+     The rules: https://learn.microsoft.com/uwp/schemas/appxpackage/uapmanifestschema/schema-root -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap5 rescap">
+  <!-- Name, publisher and its display name: exactly as in Partner Center > Product identity, or the Store refuses the package. -->
+  <Identity Name="RapTix.PocketVisualizer" Publisher="CN=576A3EDC-99AE-4301-BBAE-88E45AB58984" Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Pocket Visualizer</DisplayName>
+    <PublisherDisplayName>RapTix</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="App" Executable="MusicVisualizer.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Pocket Visualizer" Description="Music on your desktop: a transparent visualizer for the sound of one program"
+                          BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile>
+          <uap:ShowNameOnTiles>
+            <uap:ShowOn Tile="square150x150Logo" />
+          </uap:ShowNameOnTiles>
+        </uap:DefaultTile>
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Off until the user switches it on in the menu, see StoreAutostart.cs. -->
+        <uap5:Extension Category="windows.startupTask" Executable="MusicVisualizer.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="Start" Enabled="false" DisplayName="Pocket Visualizer" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- An ordinary program for the desktop: it listens to the sound of another program and draws on top of all windows. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

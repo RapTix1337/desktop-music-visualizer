@@ -32,3 +32,5 @@ jobs:
         run: dotnet test --filter Category!=Windows -- RunConfiguration.TreatNoTestsAsError=true
       - name: Build the packages and check the list of licences
         run: build/pack.ps1 0.0.1 -Output "$env:RUNNER_TEMP\packages"
+      - name: Build the package for the Microsoft Store
+        run: build/pack-store.ps1 0.0.1 -Output "$env:RUNNER_TEMP\store"
