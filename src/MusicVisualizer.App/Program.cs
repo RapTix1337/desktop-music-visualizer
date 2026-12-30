@@ -45,7 +45,8 @@ internal static class Program
             : null;
 
         using var visualizer = new Visualizer(settings, log);
-        var menu = new MenuWindow(visualizer, new MoveFrame(visualizer), new Autostart(Environment.ProcessPath!), updates);
+        IAutostart autostart = StoreAutostart.Packaged ? new StoreAutostart(new StartTask()) : new Autostart(Environment.ProcessPath!);
+        var menu = new MenuWindow(visualizer, new MoveFrame(visualizer), autostart, updates);
         updates.Automatic = visualizer.Settings.AutomaticUpdates;
         using var tray = new TrayIcon(menu.Toggle);
         if (visualizer.FirstStart && log is null) application.Dispatcher.BeginInvoke(menu.Toggle); // shows where to choose the program
