@@ -32,6 +32,30 @@ public class CoverWatcherTests
         Assert.InRange(seen[1].At, 5, 7);
     }
 
+    [Fact]
+    public void Follows_a_cover_that_changes_while_the_title_stays()
+    {
+        // the right cover comes three seconds late, as it often does, and another one when nobody expects it any more
+        using var chosen = new Tone("CoverLate.exe", 440, "--song #e02020 Same 3 #20c040 Same 9.5 #2040e0 Same", 40);
+        var started = Stopwatch.StartNew();
+        using var listener = new ProgramListener("CoverLate.exe", _ => { });
+        var seen = new List<(double At, Rgb Colour)>();
+        using var last = new ManualResetEvent(false);
+        using var watcher = new CoverWatcher(() => (listener.Program, listener.Current), p =>
+        {
+            if (p is null) return;
+            seen.Add((started.Elapsed.TotalSeconds, p.At(0.5)));
+            if (seen.Count == 3) last.Set();
+        });
+        Assert.True(last.WaitOne(26000));
+
+        Assert.True(seen[0].Colour.R > seen[0].Colour.B + 60, $"expected red, got {seen[0].Colour}");
+        Assert.True(seen[1].Colour.G > seen[1].Colour.R + 60, $"expected green, got {seen[1].Colour}");
+        Assert.True(seen[2].Colour.B > seen[2].Colour.R + 60, $"expected blue, got {seen[2].Colour}");
+        Assert.InRange(seen[1].At, 3, 5);
+        Assert.InRange(seen[2].At, 12.5, 24.5); // ten seconds later at most, and two as always
+    }
+
     [Theory]
     [InlineData(typeof(TaskCanceledException))]
     [InlineData(typeof(TimeoutException))]

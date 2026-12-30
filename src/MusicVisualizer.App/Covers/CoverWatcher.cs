@@ -16,6 +16,7 @@ internal sealed record Playing(string Program, Song? Song, byte[]? Cover, SongPo
 /// <summary>
 /// Reads what the chosen program plays from the media controls of Windows: reports the colours of the cover, and everything there is to read.
 /// Asks once a second: covers often arrive later than the title, and events for them are not reliable.
+/// The cover itself is only read when it is due, see <see cref="CoverSchedule"/>.
 /// Keeps only the last song and its cover, and only in memory.
 /// </summary>
 internal sealed class CoverWatcher : IDisposable
@@ -29,6 +30,7 @@ internal sealed class CoverWatcher : IDisposable
     private readonly Action<Playing>? _tell;
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _work;
+    private readonly CoverSchedule _schedule = new();
     private Playing? _told;
     private int _misses, _withoutLength;
     private byte[]? _cover;
@@ -69,7 +71,7 @@ internal sealed class CoverWatcher : IDisposable
                     {
                         song = Song.From(media.Title, media.Artist, media.AlbumTitle);
                         position = ReadPosition(session);
-                        cover = await ReadCover(media);
+                        cover = await CoverOf(media, file, run, song);
                     }
                     if (cover is null && MayBeAMoment(file, run, song)) continue;
                     cover = Remember(cover);
@@ -113,9 +115,20 @@ internal sealed class CoverWatcher : IDisposable
         _tell(_told = song is null ? new(file, null, null, null) : new(file, song, cover, position));
     }
 
+    /// <summary>The cover from the last time, unless it is due to be read again.</summary>
+    private async Task<byte[]?> CoverOf(GlobalSystemMediaTransportControlsSessionMediaProperties media, string file, Instance? run, Song? song)
+    {
+        var offered = media.Thumbnail;
+        if (!_schedule.Due(file, run, song, offered is not null, _cover is not null)) return offered is null ? null : _cover;
+        var cover = await ReadCover(offered!);
+        _schedule.Done();
+        return cover;
+    }
+
     /// <summary>Gives back the same object as last time if it is the same cover.</summary>
     private byte[]? Remember(byte[]? cover)
     {
+        if (cover is not null && cover == _cover) return cover; // not read again
         var checksum = cover is null ? "" : Convert.ToHexString(SHA256.HashData(cover));
         if (checksum != _checksum) (_cover, _checksum) = (cover, checksum);
         return _cover;
@@ -146,10 +159,9 @@ internal sealed class CoverWatcher : IDisposable
         }
     }
 
-    private static async Task<byte[]?> ReadCover(GlobalSystemMediaTransportControlsSessionMediaProperties media)
+    private static async Task<byte[]?> ReadCover(IRandomAccessStreamReference thumbnail)
     {
-        if (media.Thumbnail is null) return null;
-        using var stream = await media.Thumbnail.OpenReadAsync();
+        using var stream = await thumbnail.OpenReadAsync();
         if (stream.Size is 0 or > LargestCover) return null;
         var bytes = new byte[stream.Size];
         using var reader = new DataReader(stream);
