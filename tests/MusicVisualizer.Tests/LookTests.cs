@@ -45,6 +45,40 @@ public class LookTests
         }
     });
 
+    /// <summary>The window makes everything transparent, a group only the style. In both ways no shape may shine through another.</summary>
+    [Theory]
+    [InlineData(StyleName.Bars)]
+    [InlineData(StyleName.Wave)]
+    [InlineData(StyleName.Mirror)]
+    [InlineData(StyleName.Dots)]
+    [InlineData(StyleName.Ring)]
+    public void Transparency_goes_for_the_style_as_a_whole(StyleName style) => Run(() =>
+    {
+        var levels = Enumerable.Range(0, Bars.Count).Select(i => 0.1f + 0.8f * i / Bars.Count).ToArray();
+        var palette = Palette.Fixed(ColourName.Ice)!;
+        var tolerance = style == StyleName.Mirror ? 10 : 4; // as above
+        foreach (var opacity in new[] { 0.4f, 0.1f }) // 0.1 is the least there is
+            foreach (var group in new[] { false, true })
+            {
+                var area = Around(new(MainScreen().Work.Right - 400, MainScreen().Work.Bottom - 200, 0, 0), 160);
+                using var backdrop = Backdrop.Show(area);
+                using var window = new OverlayWindow { Opacity = group ? 1 : opacity };
+                window.MoveTo(area, raise: true);
+                using var graphics = new Graphics(window.Handle, new(area.Width, area.Height, 1), allowSoftware: false);
+                graphics.Use(palette);
+                graphics.Begin(1);
+                if (group) graphics.BeginGroup(opacity);
+                Styles.Create(style).Draw(graphics, levels, area.Width, area.Height, 0);
+                if (group) graphics.EndGroup();
+                graphics.End(1);
+                SetWindowPos(window.Handle, -1, 0, 0, 0, 0, 0x53); // shows it
+                Pump(0.15);
+                using var picture = Screenshot(area);
+                Assert.InRange(Look.WorstSquare(picture, 1, style, levels, palette, opacity), 0, tolerance);
+                Assert.True(Look.WorstSquare(picture, 1, style, levels, palette, 0) > 5, "nothing to be seen");
+            }
+    });
+
     [Fact]
     public void It_is_drawn_in_the_scaling_of_its_screen() => Run(() =>
     {

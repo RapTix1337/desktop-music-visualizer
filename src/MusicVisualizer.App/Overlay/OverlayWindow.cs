@@ -22,13 +22,24 @@ internal sealed class OverlayWindow : NativeWindow, IDisposable
             Style = Popup,
             ExStyle = Transparent | Layered | ToolWindow | NoActivate | Topmost | NoRedirectionBitmap,
         });
-        SetLayeredWindowAttributes(Handle, 0, 255, 2);
+        Opacity = 1;
     }
 
     /// <summary>Raised when the screens, their scaling or the taskbar may have changed.</summary>
     public event Action? ScreensChanged;
 
     public Area Area { get; private set; }
+
+    /// <summary>Of everything in the window as a whole. Windows mixes it with what is below anyway, so this costs nothing.</summary>
+    public float Opacity
+    {
+        get;
+        set
+        {
+            field = value;
+            SetLayeredWindowAttributes(Handle, 0, (byte)MathF.Round(255 * value), 2);
+        }
+    }
 
     /// <param name="raise">Also puts it above other windows that want to be on top.</param>
     public void MoveTo(Area area, bool raise)

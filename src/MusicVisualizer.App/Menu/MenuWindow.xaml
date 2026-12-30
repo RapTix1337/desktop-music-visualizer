@@ -124,6 +124,24 @@
             </Button>
             <TextBlock Text="Settings" FontWeight="SemiBold" VerticalAlignment="Center" />
           </DockPanel>
+          <TextBlock Text="Picture" Foreground="{StaticResource Dim}" FontSize="13" Margin="12,4,12,6" />
+          <TextBlock Text="Transparency" Margin="12,2,12,4" />
+          <DockPanel Margin="11,0,12,0">
+            <TextBlock x:Name="TransparencyValue" DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center" />
+            <menu:PullSlider x:Name="TransparencySlider" Style="{StaticResource Strip}" Foreground="{StaticResource Accent}" SmallChange="1" LargeChange="5"
+                             TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="TransparencyChanged" AutomationProperties.Name="Transparency" />
+          </DockPanel>
+          <ToggleButton x:Name="FadeSongSwitch" Style="{StaticResource SwitchRow}" Click="FadeSongClicked" Content="Also song info" AutomationProperties.Name="Transparency also for the song info" />
+          <DockPanel Margin="12,0" MinHeight="40">
+            <Button x:Name="ForgetHotkeyButton" DockPanel.Dock="Right" Style="{StaticResource Icon}" Width="26" Height="28" Margin="4,0,-6,0" Click="ForgetHotkeyClicked" AutomationProperties.Name="Remove hotkey">
+              <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{StaticResource Dim}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            </Button>
+            <Button x:Name="HotkeyButton" DockPanel.Dock="Right" Style="{StaticResource Small}" VerticalAlignment="Center" Click="HotkeyClicked" LostKeyboardFocus="HotkeyLostFocus" AutomationProperties.Name="Hotkey to hide and show" />
+            <TextBlock Text="Hide and show" VerticalAlignment="Center" />
+          </DockPanel>
+          <!-- always two lines high, so that the panel does not jump while the user tries keys -->
+          <TextBlock x:Name="HotkeyHint" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" MinHeight="32" Margin="12,2,12,0" AutomationProperties.LiveSetting="Polite" />
+          <Border Height="1" Background="{StaticResource Line}" Margin="12,10,12,6" />
           <TextBlock Text="Song info" Foreground="{StaticResource Dim}" FontSize="13" Margin="12,4,12,6" />
           <UniformGrid x:Name="LayoutTiles" Rows="1" Margin="4,0" />
           <StackPanel x:Name="SongSwitches" Margin="0,4,0,0">

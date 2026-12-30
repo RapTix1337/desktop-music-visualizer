@@ -36,12 +36,15 @@ internal sealed partial class MenuWindow : Window
     private readonly float[] _levels = new float[Bars.Count];
     private readonly ObservableCollection<ProgramRow> _rows = [];
     private readonly List<string> _seen = [];
+    private readonly HashSet<Key> _arrived = []; // the held keys that were pressed here
     private readonly DispatcherTimer _timer;
     private IReadOnlyList<ProcessEntry> _processes = [];
     private IReadOnlyList<Theme>? _themes; // those there are tiles for
     private Palette? _cover;
     private Theme? _edited; // null for a new one
-    private bool _editing, _showing;
+    private bool _editing, _showing, _choosing; // the last one: waits for the keys of a new hotkey
+    private Hotkey? _pressed; // what the held keys would be
+    private string? _refusal;
     private int _ticks;
     private long _closed, _updated;
 
@@ -71,16 +74,30 @@ internal sealed partial class MenuWindow : Window
         Editor.Cancelled += () => StopEditing();
         SensitivitySlider.Maximum = SpectrumAnalyzer.HighestSensitivity;
         SensitivitySlider.Released += () => { if (_visualizer.Settings.Sensitivity is { } chosen) _visualizer.Adjust(chosen); };
+        TransparencySlider.Maximum = Settings.MostTransparency;
+        TransparencySlider.Released += () => _visualizer.Fade(_visualizer.Settings.Transparency);
         _timer = new DispatcherTimer(LevelInterval, DispatcherPriority.Background, (_, _) => Update(), Dispatcher) { IsEnabled = false };
         Deactivated += (_, _) => { if (!_editing) Dismiss(); }; // for example to play another song; what has been mixed must not be lost
         SizeChanged += (_, _) => Place(); // grows when another program starts to play
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape) return;
+            if (_choosing) PressForHotkey(e);
+            if (e.Handled || e.Key != Key.Escape) return;
             if (_editing) StopEditing();
             else if (SettingsPanel.IsVisible) ShowSettings(false);
             else Dismiss();
+        };
+        PreviewKeyUp += (_, e) => { if (_choosing) ReleaseForHotkey(e); };
+        PreviewMouseDown += (_, _) => { if (!HotkeyButton.IsMouseOver) StopChoosing(); };
+        visualizer.HotkeyPressed += () =>
+        {
+            if (_choosing) StopChoosing(); // the user wants the one there is
+            else
+            {
+                visualizer.Toggle();
+                _frame.Stop();
+            }
         };
         visualizer.Placed += otherScreens => { if (otherScreens && IsVisible) Dispatcher.BeginInvoke(Place); };
         Closing += (_, e) => { e.Cancel = true; Dismiss(); }; // Alt+F4; a window that has really been closed cannot be shown again
@@ -106,6 +123,7 @@ internal sealed partial class MenuWindow : Window
         if (Stopwatch.GetElapsedTime(_closed).TotalMilliseconds < 250) return;
         _seen.Clear();
         _ticks = 0;
+        _visualizer.TryHotkey();
         Update();
         Show();
         UpdateLayout();
@@ -132,6 +150,8 @@ internal sealed partial class MenuWindow : Window
         UpdateTiles();
         UpdateSong();
         UpdateSensitivity();
+        UpdateTransparency();
+        UpdateHotkey();
         for (var i = 0; i < programs.Count; i++)
         {
             var at = _rows.Select((row, index) => (row, index)).FirstOrDefault(x => x.row.File.Equals(programs[i].File, StringComparison.OrdinalIgnoreCase), (null!, -1)).index;
@@ -203,6 +223,7 @@ internal sealed partial class MenuWindow : Window
     {
         _visualizer.Use(info);
         UpdateSong();
+        UpdateTransparency();
     }
 
     private void UpdateSensitivity()
@@ -215,6 +236,95 @@ internal sealed partial class MenuWindow : Window
         SensitivityRow.Opacity = automatic ? 0.6 : 1;
         SensitivityValue.Text = $"{SensitivitySlider.Value:0}";
     }
+
+    private void UpdateTransparency()
+    {
+        var settings = _visualizer.Settings;
+        _showing = true;
+        if (!TransparencySlider.Pulling) TransparencySlider.Value = settings.Transparency;
+        _showing = false;
+        TransparencyValue.Text = $"{settings.Transparency} %";
+        FadeSongSwitch.IsChecked = settings.TransparentSong;
+        FadeSongSwitch.IsEnabled = settings.Song.Layout != SongLayout.Off;
+    }
+
+    private void UpdateHotkey()
+    {
+        var hotkey = _visualizer.Settings.Hotkey;
+        HotkeyButton.Content = _choosing ? _pressed?.ToString() ?? "Press keys…" : hotkey?.ToString() ?? "Set hotkey";
+        ForgetHotkeyButton.Visibility = hotkey is null || _choosing ? Visibility.Collapsed : Visibility.Visible;
+        var problem = _choosing ? _refusal : _visualizer.HotkeyWorks ? null : TakenHint(hotkey!);
+        HotkeyHint.SetResourceReference(TextBlock.ForegroundProperty, problem is null ? "Dim" : "Ink");
+        HotkeyHint.Text = problem ?? (_choosing ? "F1 to F24 work alone, letters and digits with Ctrl+Alt. Esc cancels."
+            : "Works in every program, so the others no longer get these keys.");
+    }
+
+    private static string TakenHint(Hotkey hotkey) => $"{hotkey} is already used by Windows or another program.";
+
+    private void StopChoosing()
+    {
+        if (!_choosing) return;
+        (_choosing, _pressed, _refusal) = (false, null, null);
+        _arrived.Clear();
+        UpdateHotkey();
+    }
+
+    /// <summary>Shows the keys. They are only taken when they are let go, or holding them would already count as pressing the hotkey.</summary>
+    private void PressForHotkey(KeyEventArgs e)
+    {
+        e.Handled = true;
+        if (e.IsRepeat) return;
+        var key = KeyOf(e);
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift) return;
+        if (key == Key.Escape)
+        {
+            StopChoosing();
+            return;
+        }
+        _arrived.Add(key);
+        var hotkey = HotkeyWith(key);
+        _refusal = hotkey.Fault switch
+        {
+            _ when Keyboard.Modifiers.HasFlag(ModifierKeys.Windows) => "The Windows key belongs to Windows.",
+            HotkeyFault.UnusableKey => "This key cannot be a hotkey.",
+            HotkeyFault.Reserved => "F12 belongs to Windows.",
+            HotkeyFault.NeedsCtrlAlt => $"{hotkey} is needed in other programs. Try it with Ctrl+Alt.",
+            _ => GlobalHotkey.TypedBy(hotkey) is { } typed ? $"{hotkey} types {typed} on this keyboard." : null,
+        };
+        _pressed = _refusal is null ? hotkey : null;
+        UpdateHotkey();
+    }
+
+    private void ReleaseForHotkey(KeyEventArgs e)
+    {
+        e.Handled = true; // Alt alone would open a menu that is not there
+        var key = KeyOf(e);
+        // Let go here but not pressed here: Windows has given the press to the program that has these keys as its hotkey.
+        var swallowed = !_arrived.Remove(key);
+        var hotkey = swallowed ? HotkeyWith(key) : _pressed;
+        if (hotkey is not { Fault: null } || hotkey.Key != KeyInterop.VirtualKeyFromKey(key)) return;
+        if (!swallowed && _visualizer.SetHotkey(hotkey)) StopChoosing();
+        else
+        {
+            (_pressed, _refusal) = (null, TakenHint(hotkey));
+            UpdateHotkey();
+        }
+    }
+
+    private static Hotkey HotkeyWith(Key key)
+    {
+        var held = Keyboard.Modifiers;
+        return new(held.HasFlag(ModifierKeys.Control), held.HasFlag(ModifierKeys.Alt), held.HasFlag(ModifierKeys.Shift), KeyInterop.VirtualKeyFromKey(key));
+    }
+
+    /// <summary>The key itself, whatever Windows would like to do with it.</summary>
+    private static Key KeyOf(KeyEventArgs e) => e.Key switch
+    {
+        Key.System => e.SystemKey,
+        Key.ImeProcessed => e.ImeProcessedKey,
+        Key.DeadCharProcessed => e.DeadCharProcessedKey,
+        _ => e.Key,
+    };
 
     /// <summary>Opens the colour picker for a theme, or for a new one that begins with the colours of the picture.</summary>
     private void Edit(Theme? theme)
@@ -268,6 +378,7 @@ internal sealed partial class MenuWindow : Window
         if (open == SettingsPanel.IsVisible) return;
         if (open) _frame.Stop();
         else if (SettingsPanel.IsKeyboardFocusWithin) SettingsButton.Focus(); // so that Esc still works
+        StopChoosing();
         SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         _visualizer.Preview(open);
         UpdateLayout();
@@ -353,6 +464,36 @@ internal sealed partial class MenuWindow : Window
         Backdrop = BackdropSwitch.IsChecked == true,
         OnlyOnChange = ChangeSwitch.IsChecked == true,
     });
+
+    private void TransparencyChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_showing || _visualizer is null) return; // the latter while the window is being built
+        _visualizer.Fade((int)Math.Round(e.NewValue), save: !TransparencySlider.Pulling);
+        UpdateTransparency();
+    }
+
+    private void FadeSongClicked(object sender, RoutedEventArgs e) => _visualizer.FadeSong(FadeSongSwitch.IsChecked == true);
+
+    private void HotkeyClicked(object sender, RoutedEventArgs e)
+    {
+        if (_choosing)
+        {
+            StopChoosing();
+            return;
+        }
+        HotkeyButton.Focus(); // the keys have to arrive here
+        _choosing = true;
+        UpdateHotkey();
+    }
+
+    private void HotkeyLostFocus(object sender, KeyboardFocusChangedEventArgs e) => StopChoosing();
+
+    private void ForgetHotkeyClicked(object sender, RoutedEventArgs e)
+    {
+        _visualizer.SetHotkey(null);
+        HotkeyButton.Focus(); // so that Esc still works
+        UpdateHotkey();
+    }
 
     private void AutostartClicked(object sender, RoutedEventArgs e)
     {

@@ -6,6 +6,9 @@ namespace MusicVisualizer.Core;
 /// <summary>What the user has chosen. A missing or damaged file means the defaults.</summary>
 public sealed record Settings
 {
+    /// <summary>In percent. With more, the picture could no longer be found.</summary>
+    public const int MostTransparency = 90;
+
     private static readonly FrameSize Usual = new(480, 90), UsualRing = new(220, 220);
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter(allowIntegerValues: false) } };
 
@@ -35,6 +38,15 @@ public sealed record Settings
     public FrameSize? RingSize { get; init; }
 
     public SongInfo Song { get; init; } = new();
+
+    /// <summary>How far the desktop shines through the picture, from 0 to <see cref="MostTransparency"/> percent.</summary>
+    public int Transparency { get; init; }
+
+    /// <summary>Whether that also goes for the infos about the song.</summary>
+    public bool TransparentSong { get; init; } = true;
+
+    /// <summary>Hides the picture and shows it again, whatever program is in front. Null for none.</summary>
+    public Hotkey? Hotkey { get; init; }
 
     /// <summary>Whether it may go online to look for a newer version, and installs what it has fetched when it starts.</summary>
     public bool AutomaticUpdates { get; init; } = true;
@@ -71,6 +83,7 @@ public sealed record Settings
                 {
                     ChosenTheme = settings.Theme(settings.ChosenTheme)?.Name,
                     Song = settings.Song ?? new(),
+                    Transparency = Math.Clamp(settings.Transparency, 0, MostTransparency),
                     Sensitivity = settings.Sensitivity is { } s ? Math.Clamp(s, 0, SpectrumAnalyzer.HighestSensitivity) : null,
                 };
             }

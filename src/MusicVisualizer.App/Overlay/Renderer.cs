@@ -35,6 +35,7 @@ internal sealed class Renderer : IDisposable
     private int _failures;
     private volatile bool _enabled, _pinned, _stopping, _showing;
     private volatile Song? _shownSong;
+    private volatile float _styleOpacity = 1;
 
     /// <param name="refreshRate">Of the fastest screen; only a first guess, see <see cref="FramePace"/>.</param>
     public Renderer(IntPtr window, Surface surface, SpectrumAnalyzer analyzer, bool enabled, StyleName style = default, double refreshRate = 60, FrameLog? log = null)
@@ -56,6 +57,16 @@ internal sealed class Renderer : IDisposable
     {
         get => _pinned;
         set { _pinned = value; _wake.Set(); }
+    }
+
+    /// <summary>
+    /// Makes the style transparent, but nothing else. For the whole picture there is <see cref="OverlayWindow.Opacity"/>,
+    /// which costs less.
+    /// </summary>
+    public float StyleOpacity
+    {
+        get => _styleOpacity;
+        set => _styleOpacity = value;
     }
 
     /// <summary>Whether something is on screen right now.</summary>
@@ -222,7 +233,10 @@ internal sealed class Renderer : IDisposable
                 graphics.FillRoundedRectangle(new Box(0, 0, (float)(surface.Width / surface.Scale), (float)(surface.Height / surface.Scale)), BackdropCorners, Backdrop, BackdropOpacity * _stage.Opacity);
             }
             graphics.StartAt(left + _stage.Bars.X, top + _stage.Bars.Y);
+            var styleOpacity = _styleOpacity;
+            if (styleOpacity < 1) graphics.BeginGroup(styleOpacity);
             style.Draw(graphics, levels, _stage.Bars.Width, _stage.Bars.Height, seconds);
+            if (styleOpacity < 1) graphics.EndGroup();
             graphics.StartAt(left, top);
             if (infos is not null) Draw(graphics, _drawnSong!, infos, position, levels, _stage.Opacity);
             graphics.End(_pace.Interval);
