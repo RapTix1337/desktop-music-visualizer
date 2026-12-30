@@ -72,7 +72,7 @@ dotnet run --project src/MusicVisualizer.App
 dotnet test --filter Category!=Windows
 ```
 
-`dotnet test` without the filter also runs the tests that need a screen and an output device for sound; some of them move the mouse. `build\pack.ps1 1.2.3` builds the installer, the portable version and the packages for updates. How to help: [CONTRIBUTING.md](CONTRIBUTING.md).
+`dotnet test` without the filter also runs the tests that need a screen and an output device for sound; some of them move the mouse. `build\pack.ps1 1.2.3` builds the installer, the portable version and the packages for updates, `build\pack-store.ps1 1.2.3` the package for the Microsoft Store. How to help: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
