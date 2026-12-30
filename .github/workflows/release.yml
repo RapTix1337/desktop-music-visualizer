@@ -49,6 +49,8 @@ jobs:
         run: |
           gh release download "v$env:BEFORE" --pattern '*-win-Setup.exe' --dir before
           if ($LASTEXITCODE) { throw 'The installer is missing.' }
+          gh release download "v$env:BEFORE" --pattern '*-win-Portable.zip' --dir before
+          if ($LASTEXITCODE) { throw 'The portable version is missing.' }
           gh release download "v$env:BEFORE" --pattern '*-full.nupkg' --dir packages
           if ($LASTEXITCODE) { throw 'The package is missing.' }
       - name: Build the packages
@@ -56,7 +58,8 @@ jobs:
       - name: Install, update, start and remove it
         run: |
           $before = Get-ChildItem before -Filter *.exe -ErrorAction SilentlyContinue
-          build/try-packages.ps1 packages $env:VERSION -Before $before.FullName
+          $portable = Get-ChildItem before -Filter *.zip -ErrorAction SilentlyContinue
+          build/try-packages.ps1 packages $env:VERSION -Before $before.FullName -BeforePortable $portable.FullName
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
