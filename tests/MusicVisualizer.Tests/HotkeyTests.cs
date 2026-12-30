@@ -11,11 +11,11 @@ public class HotkeyTests
     [InlineData(true, false, true, F9, "Ctrl+Shift+F9")]
     [InlineData(false, true, false, F24, "Alt+F24")]
     [InlineData(false, false, false, Pause, "Pause")]
-    [InlineData(false, false, true, ScrollLock, "Shift+Scroll Lock")]
+    [InlineData(false, false, true, ScrollLock, "Shift+ScrLk")]
     [InlineData(true, true, false, E, "Ctrl+Alt+E")]
     [InlineData(true, true, true, D7, "Ctrl+Alt+Shift+7")]
     [InlineData(true, true, false, Num5, "Ctrl+Alt+Num 5")]
-    [InlineData(true, true, false, PageUp, "Ctrl+Alt+Page Up")]
+    [InlineData(true, true, false, PageUp, "Ctrl+Alt+PgUp")]
     [InlineData(true, true, false, Left, "Ctrl+Alt+Left")]
     public void Name_can_be_read_and_written(bool ctrl, bool alt, bool shift, int key, string name)
     {

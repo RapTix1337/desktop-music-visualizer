@@ -35,12 +35,13 @@ public sealed record Hotkey(bool Ctrl, bool Alt, bool Shift, int Key)
         return before.Count == 0 && hotkey.Fault is null && hotkey.ToString().Count(c => c == '+') == parts.Length - 1 ? hotkey : null;
     }
 
+    /// <summary>Short ones, as they are written on the keys, because together with the others they have to fit on a button.</summary>
     private static Dictionary<int, string> AllNames()
     {
         var names = new Dictionary<int, string>
         {
-            [Pause] = "Pause", [0x21] = "Page Up", [0x22] = "Page Down", [0x23] = "End", [0x24] = "Home",
-            [0x25] = "Left", [0x26] = "Up", [0x27] = "Right", [0x28] = "Down", [0x2D] = "Insert", [ScrollLock] = "Scroll Lock",
+            [Pause] = "Pause", [0x21] = "PgUp", [0x22] = "PgDn", [0x23] = "End", [0x24] = "Home",
+            [0x25] = "Left", [0x26] = "Up", [0x27] = "Right", [0x28] = "Down", [0x2D] = "Insert", [ScrollLock] = "ScrLk",
         };
         for (var c = '0'; c <= '9'; c++) (names[c], names[0x60 + c - '0']) = (c.ToString(), $"Num {c}");
         for (var c = 'A'; c <= 'Z'; c++) names[c] = c.ToString();

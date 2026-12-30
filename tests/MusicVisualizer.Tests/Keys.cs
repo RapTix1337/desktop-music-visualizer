@@ -9,22 +9,23 @@ namespace MusicVisualizer.Tests;
 /// </summary>
 internal static class Keys
 {
-    public const int Escape = 0x1B, Shift = 0x10, Ctrl = 0x11, Alt = 0x12, F12 = 0x7B, F13 = 0x7C, F24 = 0x87;
+    public const int Escape = 0x1B, Windows = 0x5B, Shift = 0x10, Ctrl = 0x11, Alt = 0x12, F12 = 0x7B, F13 = 0x7C, F24 = 0x87;
 
-    /// <summary>Presses them one after the other and lets go in the opposite order.</summary>
+    /// <summary>Presses them one after the other and lets go, the last one first.</summary>
     /// <param name="window">The one that has to have the keyboard, or 0 if it does not matter.</param>
     /// <param name="repeats">How often Windows repeats the last key while it is held.</param>
-    public static void Press(IntPtr window, int[] keys, int repeats = 0, Action? whileHeld = null)
+    /// <param name="firstOneFirst">Lets go in the order in which they were pressed.</param>
+    public static void Press(IntPtr window, int[] keys, int repeats = 0, Action? whileHeld = null, bool firstOneFirst = false)
     {
         if (window == 0 && keys.Any(k => k is not (Shift or Ctrl or Alt or (>= F13 and <= F24)))) throw new ArgumentException("These keys mean something in other programs.");
-        var held = new Stack<int>();
+        var held = new List<int>();
         try
         {
             foreach (var key in keys)
             {
                 if (window != 0 && GetForegroundWindow() != window) throw new InvalidOperationException("The keyboard belongs to another window, so nothing was pressed. Please leave the computer alone and start the test again.");
                 Send(key, up: false);
-                held.Push(key);
+                held.Add(key);
                 Pump(0.03);
             }
             for (var i = 0; i < repeats; i++)
@@ -36,7 +37,8 @@ internal static class Keys
         }
         finally
         {
-            while (held.TryPop(out var key))
+            if (!firstOneFirst) held.Reverse();
+            foreach (var key in held)
             {
                 Send(key, up: true);
                 Pump(0.03);

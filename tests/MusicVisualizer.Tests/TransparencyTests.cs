@@ -87,7 +87,7 @@ public sealed class TransparencyTests : IDisposable
         Click((System.Windows.Controls.RadioButton)menu.LayoutTiles.Children[0]);
         Assert.False(menu.FadeSongSwitch.IsEnabled);
         Pump(1);
-        using (var picture = Screenshot(visualizer.Picture)) Assert.True(Brightest(picture) < 0.6 * 255);
+        using (var picture = Screenshot(visualizer.Picture)) Assert.InRange(Brightest(picture), 0.25 * 255, 0.6 * 255); // it is there, and transparent
         menu.Close();
 
         Area Part(Box box)
@@ -95,6 +95,33 @@ public sealed class TransparencyTests : IDisposable
             var (picture, scale) = (visualizer.Picture, visualizer.Screen.Scale);
             int left = (int)Math.Round(box.X * scale), top = (int)Math.Round(box.Y * scale);
             return new(picture.X + left, picture.Y + top, (int)Math.Round(box.Right * scale) - left, (int)Math.Round(box.Bottom * scale) - top);
+        }
+    });
+
+    [Fact]
+    public void The_bars_do_not_flash_when_the_song_info_is_left_out() => Run(() =>
+    {
+        new Settings { Program = "FlashTone.exe", Colours = ColourName.White, Transparency = 60, Song = new() { Layout = SongLayout.Line } }.Save(SettingsFile);
+        using var tone = new Tone("FlashTone.exe", 0, "--song - \"Paper Lanterns|||200|60|paused\"", 60);
+        using var visualizer = new Visualizer(SettingsFile);
+        using var backdrop = Backdrop.Show(visualizer.Picture);
+        Assert.InRange(SecondsUntil(() => visualizer.ShownSong is not null), 0, 6);
+        Pump(1.5);
+        var foot = new Area(visualizer.Picture.X + 5, visualizer.Picture.Bottom - 8, 60, 6); // there is always something of the bars
+        for (var i = 0; i < 6; i++)
+        {
+            var (seen, stop) = (new List<int>(), false);
+            var watcher = new Thread(() => { while (!Volatile.Read(ref stop)) { using var picture = Screenshot(foot); seen.Add(Brightest(picture)); } });
+            watcher.Start();
+            Pump(0.15);
+            visualizer.FadeSong(i % 2 == 1);
+            Pump(0.5);
+            Volatile.Write(ref stop, true);
+            watcher.Join();
+            var usual = seen.Order().ElementAt(seen.Count / 2);
+            Assert.InRange(usual, 0.3 * 255, 0.6 * 255);
+            Assert.True(seen.Count > 60, $"only looked {seen.Count} times");
+            Assert.All(seen, now => Assert.InRange(now, usual * 0.8, usual * 1.2));
         }
     });
 

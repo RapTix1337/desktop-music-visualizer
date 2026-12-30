@@ -83,7 +83,7 @@ internal sealed partial class MenuWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (_choosing) PressForHotkey(e);
-            if (e.Handled || e.Key != Key.Escape) return;
+            if (e.Handled || e.Key != Key.Escape || e.IsRepeat) return; // holding it must not close one thing after the other
             if (_editing) StopEditing();
             else if (SettingsPanel.IsVisible) ShowSettings(false);
             else Dismiss();
@@ -253,13 +253,13 @@ internal sealed partial class MenuWindow : Window
         var hotkey = _visualizer.Settings.Hotkey;
         HotkeyButton.Content = _choosing ? _pressed?.ToString() ?? "Press keys…" : hotkey?.ToString() ?? "Set hotkey";
         ForgetHotkeyButton.Visibility = hotkey is null || _choosing ? Visibility.Collapsed : Visibility.Visible;
-        var problem = _choosing ? _refusal : _visualizer.HotkeyWorks ? null : TakenHint(hotkey!);
+        var problem = _choosing ? _refusal : _visualizer.HotkeyWorks ? null : TakenHint($"{hotkey}");
         HotkeyHint.SetResourceReference(TextBlock.ForegroundProperty, problem is null ? "Dim" : "Ink");
         HotkeyHint.Text = problem ?? (_choosing ? "F1 to F24 work alone, letters and digits with Ctrl+Alt. Esc cancels."
             : "Works in every program, so the others no longer get these keys.");
     }
 
-    private static string TakenHint(Hotkey hotkey) => $"{hotkey} is already used by Windows or another program.";
+    private static string TakenHint(string hotkey) => $"{hotkey} is already used by Windows or another program.";
 
     private void StopChoosing()
     {
@@ -285,7 +285,7 @@ internal sealed partial class MenuWindow : Window
         var hotkey = HotkeyWith(key);
         _refusal = hotkey.Fault switch
         {
-            _ when Keyboard.Modifiers.HasFlag(ModifierKeys.Windows) => "The Windows key belongs to Windows.",
+            _ when Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin) => "The Windows key belongs to Windows.",
             HotkeyFault.UnusableKey => "This key cannot be a hotkey.",
             HotkeyFault.Reserved => "F12 belongs to Windows.",
             HotkeyFault.NeedsCtrlAlt => $"{hotkey} is needed in other programs. Try it with Ctrl+Alt.",
@@ -299,16 +299,22 @@ internal sealed partial class MenuWindow : Window
     {
         e.Handled = true; // Alt alone would open a menu that is not there
         var key = KeyOf(e);
-        // Let go here but not pressed here: Windows has given the press to the program that has these keys as its hotkey.
-        var swallowed = !_arrived.Remove(key);
-        var hotkey = swallowed ? HotkeyWith(key) : _pressed;
-        if (hotkey is not { Fault: null } || hotkey.Key != KeyInterop.VirtualKeyFromKey(key)) return;
-        if (!swallowed && _visualizer.SetHotkey(hotkey)) StopChoosing();
-        else
+        var number = KeyInterop.VirtualKeyFromKey(key);
+        if (!_arrived.Remove(key))
         {
-            (_pressed, _refusal) = (null, TakenHint(hotkey));
-            UpdateHotkey();
+            // Let go here but not pressed here: Windows has given the press to the program that has these keys as its hotkey.
+            // Which others were held with it is not known, because they may have been let go first.
+            if (new Hotkey(true, true, false, number).Fault is not null) return;
+            (_pressed, _refusal) = (null, TakenHint("This hotkey"));
         }
+        else if (_pressed?.Key != number) return;
+        else if (_visualizer.SetHotkey(_pressed))
+        {
+            StopChoosing();
+            return;
+        }
+        else (_pressed, _refusal) = (null, TakenHint($"{_pressed}"));
+        UpdateHotkey();
     }
 
     private static Hotkey HotkeyWith(Key key)

@@ -22,7 +22,7 @@ internal sealed class OverlayWindow : NativeWindow, IDisposable
             Style = Popup,
             ExStyle = Transparent | Layered | ToolWindow | NoActivate | Topmost | NoRedirectionBitmap,
         });
-        Opacity = 1;
+        SetOpacity(Handle, 1);
     }
 
     /// <summary>Raised when the screens, their scaling or the taskbar may have changed.</summary>
@@ -30,16 +30,8 @@ internal sealed class OverlayWindow : NativeWindow, IDisposable
 
     public Area Area { get; private set; }
 
-    /// <summary>Of everything in the window as a whole. Windows mixes it with what is below anyway, so this costs nothing.</summary>
-    public float Opacity
-    {
-        get;
-        set
-        {
-            field = value;
-            SetLayeredWindowAttributes(Handle, 0, (byte)MathF.Round(255 * value), 2);
-        }
-    }
+    /// <summary>Makes everything in such a window transparent as a whole. Windows mixes it with what is below anyway, so this costs nothing. From any thread.</summary>
+    public static void SetOpacity(IntPtr window, float opacity) => SetLayeredWindowAttributes(window, 0, (byte)MathF.Round(255 * opacity), 2);
 
     /// <param name="raise">Also puts it above other windows that want to be on top.</param>
     public void MoveTo(Area area, bool raise)

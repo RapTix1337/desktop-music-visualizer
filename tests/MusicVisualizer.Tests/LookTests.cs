@@ -62,7 +62,8 @@ public class LookTests
             {
                 var area = Around(new(MainScreen().Work.Right - 400, MainScreen().Work.Bottom - 200, 0, 0), 160);
                 using var backdrop = Backdrop.Show(area);
-                using var window = new OverlayWindow { Opacity = group ? 1 : opacity };
+                using var window = new OverlayWindow();
+                if (!group) OverlayWindow.SetOpacity(window.Handle, opacity);
                 window.MoveTo(area, raise: true);
                 using var graphics = new Graphics(window.Handle, new(area.Width, area.Height, 1), allowSoftware: false);
                 graphics.Use(palette);

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using MusicVisualizer.App;
 using MusicVisualizer.App.Menu;
 using MusicVisualizer.Core;
@@ -37,7 +38,7 @@ public sealed class HotkeyMenuTests : IDisposable
                 Assert.Equal(visible, Settings.Load(SettingsFile).Visible);
                 Assert.Equal(inFront, GetForegroundWindow());
             }
-        Keys.Press(0, [Keys.F24], repeats: 12); // holding it is pressing it once
+        Keys.Press(0, [Keys.F24], repeats: 13); // holding it is pressing it once; an odd number, or all of them together would change nothing either
         Assert.False(visualizer.Settings.Visible);
         Keys.Press(0, [Keys.Ctrl, Keys.F24]); // these are other keys
         Assert.False(visualizer.Settings.Visible);
@@ -73,20 +74,24 @@ public sealed class HotkeyMenuTests : IDisposable
             Refused("Ctrl+Alt", Keys.Ctrl, 'C');
             Refused("cannot be", Keys.Ctrl, 0x08);
             Refused("F12", Keys.F12);
+            Refused("Windows key", Keys.Windows, Keys.F13); // Windows itself may use it with others
             var typing = Enumerable.Range('A', 26).Concat(Enumerable.Range('0', 10)).Select(k => new Hotkey(true, true, false, k)).FirstOrDefault(h => GlobalHotkey.TypedBy(h) is not null);
             if (typing is not null) Refused($"types {GlobalHotkey.TypedBy(typing)}", Keys.Ctrl, Keys.Alt, typing.Key); // AltGr, not on every keyboard
             Refused("already used", Keys.Ctrl, Keys.Shift, 0x86); // F23, which does not even arrive here
             Assert.Equal(1, taken);
+            Refused("Ctrl+Alt", Keys.Ctrl, 'C'); // another hint, so that the next one is new
+            Keys.Press(window, [Keys.Ctrl, Keys.Shift, 0x86], firstOneFirst: true);
+            Assert.Equal((2, "This hotkey is already used by Windows or another program."), (taken, menu.HotkeyHint.Text));
             Refused("already used", Keys.Alt, 0x73); // Alt+F4, which does
             Save(menu, "menu-hotkey-refused.png");
             Assert.Equal(panel, On(menu.SettingsPanel)); // it has not jumped
-            Keys.Press(window, [Keys.Escape]);
+            Keys.Press(window, [Keys.Escape], repeats: 5);
             Assert.True(menu.SettingsPanel.IsVisible); // Esc only ends the choosing
             Assert.Equal("Ctrl+Shift+F24", menu.HotkeyButton.Content);
             PressesIt(Keys.Ctrl, Keys.Shift, Keys.F24);
 
             // the one there is, a click elsewhere and closing all end it without a change
-            foreach (var end in new Action[] { () => Keys.Press(window, [Keys.Ctrl, Keys.Shift, Keys.F24]), () => menu.TransparencySlider.Focus(), () => Click(menu.CloseButton) })
+            foreach (var end in new Action[] { () => Keys.Press(window, [Keys.Ctrl, Keys.Shift, Keys.F24]), () => menu.TransparencySlider.Focus(), () => PressMouse(menu.HotkeyHint), () => Click(menu.CloseButton) })
             {
                 Choose(menu);
                 end();
@@ -99,9 +104,14 @@ public sealed class HotkeyMenuTests : IDisposable
 
             // another one takes its place
             Choose(menu);
-            Keys.Press(window, [Keys.Ctrl, Keys.Alt, Keys.Shift, 0x22]); // the longest name there is
-            Assert.Equal("Ctrl+Alt+Shift+Page Down", menu.HotkeyButton.Content);
+            Keys.Press(window, [Keys.Ctrl, Keys.Alt, Keys.Shift, 0x2D], firstOneFirst: true); // one of the longest names
+            Assert.Equal("Ctrl+Alt+Shift+Insert", menu.HotkeyButton.Content);
+            Pump(0.1);
             Save(menu, "menu-hotkey.png");
+            var label = new TextBlock { Text = menu.HotkeyLabel.Text, FontFamily = menu.FontFamily, FontSize = menu.FontSize };
+            label.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            var room = menu.HotkeyButton.TranslatePoint(new(), menu.HotkeyLabel).X;
+            Assert.True(room > label.DesiredSize.Width, $"{room} is not enough room for the label, which needs {label.DesiredSize.Width}");
             Choose(menu);
             Keys.Press(window, [0x85]); // F22
             Keys.Press(0, [Keys.Ctrl, Keys.Shift, Keys.F24]);
@@ -194,6 +204,26 @@ public sealed class HotkeyMenuTests : IDisposable
         Assert.DoesNotContain("already used", menu.HotkeyHint.Text);
         menu.Close();
     });
+
+    [Fact]
+    public void It_works_while_colours_are_being_mixed() => Run(() =>
+    {
+        new Settings { Program = "NotRunning.exe", Hotkey = Hotkey.Parse("F24") }.Save(SettingsFile);
+        using var visualizer = new Visualizer(SettingsFile);
+        var menu = Open(visualizer);
+        Click((RadioButton)menu.ThemeTiles.Children[^1]); // New
+        Assert.InRange(SecondsUntil(() => visualizer.Showing), 0, 1);
+        foreach (var shown in new[] { false, true })
+        {
+            Keys.Press(0, [Keys.F24]);
+            Assert.InRange(SecondsUntil(() => visualizer.Showing == shown), 0, 0.2);
+            Assert.True(menu.EditorPanel.IsVisible); // what has been mixed is not lost
+        }
+        menu.Close();
+    });
+
+    private static void PressMouse(UIElement element) =>
+        element.RaiseEvent(new MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseDownEvent });
 
     private static MenuWindow Open(Visualizer visualizer)
     {

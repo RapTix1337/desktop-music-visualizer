@@ -281,12 +281,8 @@ internal sealed class Visualizer : IDisposable
         Placed?.Invoke(raise);
     }
 
-    private void ShowTransparency()
-    {
-        var opacity = 1 - Settings.Transparency / 100f;
-        var whole = Settings.TransparentSong || Settings.Song.Layout == SongLayout.Off;
-        (_window.Opacity, _renderer.StyleOpacity) = whole ? (opacity, 1f) : (1f, opacity);
-    }
+    private void ShowTransparency() =>
+        _renderer.Show(1 - Settings.Transparency / 100f, withSong: Settings.TransparentSong || Settings.Song.Layout == SongLayout.Off);
 
     private void CoverChanged(Palette? cover)
     {
