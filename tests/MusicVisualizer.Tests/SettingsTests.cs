@@ -77,6 +77,56 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Nothing_is_transparent_and_there_is_no_hotkey_until_the_user_wants_it()
+    {
+        Directory.CreateDirectory(_folder);
+        // written by version 1.1.0
+        System.IO.File.WriteAllText(File, """
+            { "Program": "brave.exe", "Visible": false, "Style": "Ring", "Colours": "White", "Themes": [], "ChosenTheme": null, "Sensitivity": null,
+              "Spot": { "Screen": "main", "X": 0.9, "Y": 0.8 }, "Size": null, "RingSize": { "Width": 423, "Height": 379 },
+              "Song": { "Layout": "Card", "Album": true, "Progress": true, "Backdrop": false, "OnlyOnChange": false }, "AutomaticUpdates": true }
+            """);
+        var settings = Settings.Load(File);
+        Assert.Equal(new Settings
+        {
+            Program = "brave.exe", Visible = false, Style = StyleName.Ring, Colours = ColourName.White, Spot = new("main", 0.9, 0.8), RingSize = new(423, 379),
+            Song = new() { Layout = SongLayout.Card, Album = true, Progress = true }, Transparency = 0, TransparentSong = true, Hotkey = null,
+        }, settings);
+
+        var chosen = settings with { Transparency = 60, TransparentSong = false, Hotkey = Hotkey.Parse("Ctrl+Shift+F9") };
+        chosen.Save(File);
+        Assert.Equal(chosen, Settings.Load(File));
+        Assert.Contains("+F9\"", System.IO.File.ReadAllText(File)); // readable
+        (chosen with { Hotkey = null }).Save(File);
+        Assert.Null(Settings.Load(File).Hotkey);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(90, 90)]
+    [InlineData(100, 90)] // the picture must never vanish completely
+    public void Transparency_stays_within_its_limits(int written, int used)
+    {
+        Directory.CreateDirectory(_folder);
+        System.IO.File.WriteAllText(File, $"{{ \"Program\": \"brave.exe\", \"Transparency\": {written} }}");
+        Assert.Equal(new Settings { Program = "brave.exe", Transparency = used }, Settings.Load(File));
+    }
+
+    [Theory]
+    [InlineData("\"Ctrl+Nothing\"")]
+    [InlineData("\"Ctrl+C\"")] // would lock it for all programs
+    [InlineData("\"\\uD800\"")]
+    [InlineData("\"\"")]
+    [InlineData("7")]
+    [InlineData("{ \"Key\": [1, 2] }")]
+    public void Unusable_hotkey_is_the_only_thing_lost(string hotkey)
+    {
+        Directory.CreateDirectory(_folder);
+        System.IO.File.WriteAllText(File, $"{{ \"Program\": \"brave.exe\", \"Hotkey\": {hotkey}, \"Style\": \"Wave\" }}");
+        Assert.Equal(new Settings { Program = "brave.exe", Style = StyleName.Wave }, Settings.Load(File));
+    }
+
+    [Fact]
     public void Ring_has_a_size_of_its_own()
     {
         var settings = new Settings().WithSize(StyleName.Ring, new(300, 300)).WithSize(StyleName.Dots, new(700, 120));

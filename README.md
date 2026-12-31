@@ -8,7 +8,8 @@ Music on your Windows desktop: a transparent visualizer that lies on top of ever
 - **Takes its colours from the album cover** of the song that is playing, or uses fixed colours, or your own.
 - **Five styles:** Bars, Wave, Mirror, Dots and Ring.
 - **Tells you what is playing**, if you want: title, artist, album and cover of the song, and how far it is.
-- **Goes where you want it:** any place, any size, on any screen.
+- **Goes where you want it:** any place, any size, on any screen, and as transparent as you like.
+- **Gone at the press of a key**, if you choose a hotkey, and back just as quickly.
 - **Shows only while there is music** and fades away when it stops.
 - **Light:** about 60 pictures per second, drawn by the graphics card.
 
@@ -36,11 +37,13 @@ gh attestation verify "$HOME\Downloads\RapTix1337.MusicVisualizer-win-Setup.exe"
 2. Under **Reacts to**, choose your music player.
 3. Choose a style and colours. **New** mixes your own.
 4. **Move and resize** lets you drag it to its place. **Done** locks it again.
-5. Under **Settings**, choose what to show about the song, and whether the program starts with Windows.
+5. Under **Settings**, choose how transparent the picture is, a hotkey to hide and show it, what to show about the song, and whether the program starts with Windows.
 
 <p align="center">
-  <img width="540" src="docs/menu.png" alt="The menu, with the programs that make sound, the styles and the colours. To its left the settings, with the song info and the switches">
+  <img width="540" src="docs/menu.png" alt="The menu, with the programs that make sound, the styles and the colours. To its left the settings, with the transparency, the hotkey, the song info and the switches">
 </p>
+
+The hotkey works whatever program is in front, and no other program gets those keys any more. That is why letters and digits need **Ctrl+Alt**, while **F1** to **F24** (without F12) also work alone. There is none until you choose one.
 
 The colours of the album cover and the song info only work with programs that tell Windows what they are playing, as most music players and browsers do.
 
@@ -53,6 +56,7 @@ New versions are fetched silently and installed at the next start, or right away
 - The sound is only looked at in the moment it plays. It is never stored and never sent.
 - Title, artist, album and cover of a song are only used to show them and to find the colours. They stay in memory and are never stored or sent either.
 - The only connection this program makes is to GitHub, to ask for a newer version and to fetch it: a minute after the start, and then every 12 hours. As with every visit to a website, GitHub sees your IP address ([its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)). With **Automatic updates** switched off, the program makes no connection at all.
+- The program does not see what you type. Windows only tells it when your hotkey is pressed; other keys reach it only while one of its own windows is in front.
 - There are no statistics, no accounts and no advertising.
 - Your settings are in `%AppData%\MusicVisualizer`. If the program crashes, it writes the error into that folder. Windows itself may send a report about a crash to Microsoft, as with any program; you decide that in the settings of Windows.
 

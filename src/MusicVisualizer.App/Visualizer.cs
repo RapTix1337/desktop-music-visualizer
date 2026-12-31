@@ -19,11 +19,12 @@ internal sealed class Visualizer : IDisposable
     private readonly ProgramListener _listener;
     private readonly CoverWatcher _covers;
     private readonly SongPainter _painter;
+    private readonly GlobalHotkey _hotkey = new();
     private readonly Lock _colours = new(); // covers and songs arrive on another thread
     private Palette _cover = Palette.Ember;
     private Palette? _draft;
     private Playing? _playing;
-    private bool _sample;
+    private bool _sample, _pinned;
     private int _round;
     private IReadOnlyList<ScreenInfo> _screens = [];
     private ScreenInfo _screen = new("", new(0, 0, 1920, 1080), new(0, 0, 1920, 1080), 1, 60, true); // until there is a real one
@@ -39,11 +40,14 @@ internal sealed class Visualizer : IDisposable
         Place();
         _renderer = new(_window.Handle, Surface, _analyzer, Settings.Visible, Settings.Style, _screens.Select(s => s.RefreshRate).DefaultIfEmpty(60).Max(), log);
         _painter = new(_renderer.Show);
+        ShowTransparency();
         ShowColours();
         // Windows also says so while the picture is on its way to a screen with another scaling
         _window.ScreensChanged += () => { if (!_findScreens().SequenceEqual(_screens)) Place(raise: true); };
         _listener = new(Settings.Program, Hear);
         _covers = new(() => _listener.Found, CoverChanged, SongChanged);
+        _hotkey.Pressed += () => HotkeyPressed?.Invoke();
+        TryHotkey();
     }
 
     public Settings Settings { get; private set; }
@@ -82,6 +86,12 @@ internal sealed class Visualizer : IDisposable
     /// </summary>
     public event Action<bool>? Placed;
 
+    /// <summary>Raised when the user presses the hotkey, whatever program is in front.</summary>
+    public event Action? HotkeyPressed;
+
+    /// <summary>False if there is a hotkey but another program had it first.</summary>
+    public bool HotkeyWorks => _hotkey.Current == Settings.Hotkey;
+
     public IReadOnlyList<ScreenInfo> FindScreens() => _findScreens();
 
     /// <summary>The levels in the picture right now, or false if nothing is on screen.</summary>
@@ -105,6 +115,26 @@ internal sealed class Visualizer : IDisposable
         Change(Settings with { Visible = visible });
     }
 
+    /// <summary>Hides what is to be seen right now or shows it again, even if it is only there because of <see cref="Pin"/>.</summary>
+    public void Toggle()
+    {
+        var show = !Settings.Visible && !_renderer.Pinned;
+        _renderer.Pinned = show && _pinned;
+        Show(show);
+    }
+
+    /// <summary>Takes another hotkey, or none.</summary>
+    /// <returns>False if another program already has it; then nothing changes.</returns>
+    public bool SetHotkey(Hotkey? hotkey)
+    {
+        if (!_hotkey.Use(hotkey)) return false;
+        Change(Settings with { Hotkey = hotkey });
+        return true;
+    }
+
+    /// <summary>Tries again to get the hotkey, because the program that had it may be gone.</summary>
+    public void TryHotkey() => _hotkey.Use(Settings.Hotkey);
+
     /// <summary>Only remembers it, see <see cref="Updates"/>.</summary>
     public void UpdateAutomatically(bool automatic) => Change(Settings with { AutomaticUpdates = automatic });
 
@@ -121,6 +151,7 @@ internal sealed class Visualizer : IDisposable
     {
         Change(Settings with { Song = info });
         _round++;
+        ShowTransparency();
         Put(Picture, _screen, raise: false); // the backdrop needs a margin
     }
 
@@ -174,8 +205,24 @@ internal sealed class Visualizer : IDisposable
         if (save) Save();
     }
 
+    /// <param name="percent">See <see cref="Settings.Transparency"/>.</param>
+    /// <param name="save">False while the user is still pulling, as with <see cref="Adjust"/>.</param>
+    public void Fade(int percent, bool save = true)
+    {
+        Settings = Settings with { Transparency = percent };
+        ShowTransparency();
+        if (save) Save();
+    }
+
+    /// <param name="too">Whether the infos about the song become transparent together with the rest.</param>
+    public void FadeSong(bool too)
+    {
+        Change(Settings with { TransparentSong = too });
+        ShowTransparency();
+    }
+
     /// <summary>Shows the picture even while it is hidden or nothing plays, so that it can be moved.</summary>
-    public void Pin(bool pinned) => _renderer.Pinned = pinned;
+    public void Pin(bool pinned) => _renderer.Pinned = _pinned = pinned;
 
     /// <summary>Puts the picture there for the moment; <see cref="KeepPlace"/> remembers it.</summary>
     public void MoveTo(Area picture, ScreenInfo screen) => Put(picture, screen, raise: false);
@@ -194,6 +241,7 @@ internal sealed class Visualizer : IDisposable
 
     public void Dispose()
     {
+        _hotkey.Dispose();
         _covers.Dispose();
         _listener.Dispose();
         _painter.Dispose();
@@ -232,6 +280,9 @@ internal sealed class Visualizer : IDisposable
         ShowSong();
         Placed?.Invoke(raise);
     }
+
+    private void ShowTransparency() =>
+        _renderer.Show(1 - Settings.Transparency / 100f, withSong: Settings.TransparentSong || Settings.Song.Layout == SongLayout.Off);
 
     private void CoverChanged(Palette? cover)
     {

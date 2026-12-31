@@ -56,6 +56,46 @@ public class MouseTests
     });
 
     [Fact]
+    public void The_transparency_follows_the_mouse_and_is_saved_when_it_lets_go() => Run(() =>
+    {
+        var user = GetForegroundWindow();
+        var folder = Directory.CreateTempSubdirectory("mv-").FullName;
+        var file = Path.Combine(folder, "settings.json");
+        new Settings { Program = "FadeMouse.exe" }.Save(file);
+        using (var tone = new Tone("FadeMouse.exe", 0, "", 40))
+        using (var visualizer = new Visualizer(file))
+        using (var mouse = new Mouse())
+        {
+            using var backdrop = Backdrop.Show(visualizer.Picture);
+            Assert.InRange(SecondsUntil(() => visualizer.Showing), 0, 6);
+            Pump(1.5);
+            var full = TransparencyTests.Strength(visualizer.Picture);
+            var menu = new MenuWindow(visualizer, new MoveFrame(visualizer), NoAutostart, NoUpdates);
+            menu.Toggle();
+            Pump(0.5);
+            Click(menu.SettingsButton);
+            Pump(0.3);
+            Area slider = On(menu.TransparencySlider);
+            mouse.Glide(slider.X + slider.Width / 5, slider.Y + slider.Height / 2, 0.1);
+            mouse.Press();
+            foreach (var part in new[] { 2.0 / 3, 2 }) // the second time far beyond the end
+            {
+                mouse.Glide((int)(slider.X + slider.Width * part), slider.Y + slider.Height / 2);
+                Pump(0.1);
+                var opacity = 1 - visualizer.Settings.Transparency / 100.0;
+                Assert.InRange(visualizer.Settings.Transparency, part < 1 ? 58 : 90, part < 1 ? 63 : 90);
+                Assert.InRange(TransparencyTests.Strength(visualizer.Picture) / full, opacity - 0.06, opacity + 0.06);
+                Assert.Equal(0, Settings.Load(file).Transparency); // not with every step
+            }
+            mouse.Release();
+            Assert.Equal(90, Settings.Load(file).Transparency);
+            menu.Close();
+        }
+        Directory.Delete(folder, true);
+        SetForegroundWindow(user);
+    });
+
+    [Fact]
     public void Colours_and_the_sensitivity_follow_the_mouse() => Run(() =>
     {
         var user = GetForegroundWindow();

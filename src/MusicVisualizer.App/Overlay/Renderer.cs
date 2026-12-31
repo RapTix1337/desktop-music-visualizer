@@ -11,7 +11,7 @@ namespace MusicVisualizer.App.Overlay;
 /// </summary>
 internal sealed class Renderer : IDisposable
 {
-    private const double PaletteFade = 0.6, SecondsWithoutCard = 60;
+    private const double PaletteFade = 0.6, SongFade = 0.25, SecondsWithoutCard = 60;
     private const int TriesBeforeSoftware = 10;
     private const float BackdropCorners = 14, BackdropOpacity = 0.66f;
     private static readonly Rgb Backdrop = new(0x1a, 0x10, 0x1f), Shade = new(0x12, 0x08, 0x1a), White = new(255, 255, 255);
@@ -32,6 +32,7 @@ internal sealed class Renderer : IDisposable
     private bool _atOnce;
     private SongPicture? _song, _drawnSong;
     private SongPosition? _position;
+    private (float Opacity, bool WithSong) _look = (1, true);
     private int _failures;
     private volatile bool _enabled, _pinned, _stopping, _showing;
     private volatile Song? _shownSong;
@@ -76,6 +77,10 @@ internal sealed class Renderer : IDisposable
     /// <summary>Fades over to other colours.</summary>
     /// <param name="atOnce">Without fading, for colours that follow the mouse. A fade that starts anew with every change would never get anywhere.</param>
     public void Show(Palette palette, bool atOnce = false) { lock (_gate) (_palette, _atOnce) = (palette, atOnce); }
+
+    /// <summary>Makes the picture transparent.</summary>
+    /// <param name="withSong">Everything as a whole, which costs nothing. Otherwise the style alone, without the infos about the song.</param>
+    public void Show(float opacity, bool withSong) { lock (_gate) _look = (opacity, withSong); }
 
     /// <param name="song">What to write about the song, or null for nothing.</param>
     public void Show(SongPicture? song) { lock (_gate) _song = song; }
@@ -131,6 +136,8 @@ internal sealed class Renderer : IDisposable
         var presence = new Presence();
         double faded = 1;
         var brushesValid = false;
+        double styleAlone = double.NaN; // 0: the window is transparent, 1: only the style; not known yet
+        var windowOpacity = float.NaN;
         long start = Stopwatch.GetTimestamp(), last = start, created = start;
 
         while (!_stopping)
@@ -154,7 +161,7 @@ internal sealed class Renderer : IDisposable
                 _wake.WaitOne();
                 last = Stopwatch.GetTimestamp(); // the pause does not count, otherwise the picture would jump in
                 lock (_gate) from = to = current = _palette; // nobody has seen the old colours for a while, so there is nothing to fade from
-                (faded, brushesValid) = (1, false);
+                (faded, brushesValid, styleAlone) = (1, false, double.NaN);
                 _stage.ComeBack();
                 continue;
             }
@@ -170,9 +177,10 @@ internal sealed class Renderer : IDisposable
             bool atOnce;
             SongPicture? song;
             SongPosition? position;
+            (float Opacity, bool WithSong) look;
             lock (_gate)
             {
-                (surface, wantedStyle, wanted, atOnce, song, position) = (_surface, _style, _palette, _atOnce, _song, _position);
+                (surface, wantedStyle, wanted, atOnce, song, position, look) = (_surface, _style, _palette, _atOnce, _song, _position, _look);
                 levels.CopyTo(_shownLevels);
             }
             if (graphics is { Software: true } && Stopwatch.GetElapsedTime(created, now).TotalSeconds > SecondsWithoutCard)
@@ -206,6 +214,12 @@ internal sealed class Renderer : IDisposable
                 brushesValid = true;
             }
 
+            // Windows changes the window at once, but shows what is drawn one or two pictures later. If one took over
+            // from the other in one go, the picture would flash up in between, so they do it bit by bit.
+            var wantedAlone = look.WithSong ? 0 : 1;
+            styleAlone = double.IsNaN(styleAlone) ? wantedAlone : Math.Clamp(wantedAlone, styleAlone - seconds / SongFade, styleAlone + seconds / SongFade);
+            float ofStyle = (float)Math.Pow(look.Opacity, styleAlone), ofWindow = (float)Math.Pow(look.Opacity, 1 - styleAlone); // together always the same
+
             graphics.Begin(opacity);
             var picture = surface.Picture;
             float width = (float)(picture.Width / surface.Scale), height = (float)(picture.Height / surface.Scale);
@@ -222,10 +236,13 @@ internal sealed class Renderer : IDisposable
                 graphics.FillRoundedRectangle(new Box(0, 0, (float)(surface.Width / surface.Scale), (float)(surface.Height / surface.Scale)), BackdropCorners, Backdrop, BackdropOpacity * _stage.Opacity);
             }
             graphics.StartAt(left + _stage.Bars.X, top + _stage.Bars.Y);
+            if (ofStyle < 1) graphics.BeginGroup(ofStyle);
             style.Draw(graphics, levels, _stage.Bars.Width, _stage.Bars.Height, seconds);
+            if (ofStyle < 1) graphics.EndGroup();
             graphics.StartAt(left, top);
             if (infos is not null) Draw(graphics, _drawnSong!, infos, position, levels, _stage.Opacity);
             graphics.End(_pace.Interval);
+            if (ofWindow != windowOpacity) OverlayWindow.SetOpacity(_window, windowOpacity = ofWindow);
             _shownSong = infos is null ? null : _drawnSong!.Cue.Song;
             if (!_showing) ShowWindowAsync(_window, ShowWithoutFocus);
             _showing = true;

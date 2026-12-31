@@ -132,6 +132,19 @@ internal sealed class Graphics : ICanvas, IDisposable
     /// <summary>From now on everything is measured from this point.</summary>
     public void StartAt(float x, float y) => _context.Transform = Matrix3x2.CreateTranslation(x, y);
 
+    /// <summary>
+    /// What is drawn from now on until <see cref="EndGroup"/> becomes transparent as a whole. Shape by shape,
+    /// those on top would let the ones below them shine through.
+    /// </summary>
+    public void BeginGroup(float opacity) => _context.PushLayer(new LayerParameters1
+    {
+        ContentBounds = new RawRectF(float.MinValue, float.MinValue, float.MaxValue, float.MaxValue), // no bounds
+        MaskTransform = Matrix3x2.Identity,
+        Opacity = opacity,
+    }, null!);
+
+    public void EndGroup() => _context.PopLayer();
+
     /// <summary>For what has the same colour in every palette.</summary>
     public void FillRoundedRectangle(Box box, float radius, Rgb colour, float opacity)
     {
